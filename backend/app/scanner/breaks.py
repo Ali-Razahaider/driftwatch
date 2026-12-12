@@ -210,3 +210,27 @@ def severity_of(state: str, scope: str, hardcoded: bool, days_left: int | None) 
 
 def fingerprint(*parts: str) -> str:
     return hashlib.sha1("|".join(parts).encode()).hexdigest()[:24]
+
+
+ID_TOKEN = re.compile(r"[A-Za-z0-9][\w.:/-]*\w")
+
+
+def live_replacement(replacement: str, info: dict[str, tuple[date | None, str]], today: date,
+                     skip: set[str] | None = None) -> tuple[str, list[str]]:
+    """Follow a vendor's replacement chain until an option that is still available.
+
+    info maps identifier -> (shutdown date, vendor replacement) for one platform.
+    Returns (first live option or "", retired hops followed)."""
+    current, seen, hops = replacement or "", set(skip or ()), []
+    for _ in range(6):
+        tokens = [t for t in ID_TOKEN.findall(current) if any(ch.isdigit() for ch in t) and any(c in t for c in "-/.")]
+        live = next((t for t in tokens if t not in info or not info[t][0] or info[t][0] > today), None)
+        if live:
+            return live, hops
+        hop = next((t for t in tokens if t in info and t not in seen), None)
+        if not hop:
+            break
+        seen.add(hop)
+        hops.append(hop)
+        current = info[hop][1] or ""
+    return "", hops
