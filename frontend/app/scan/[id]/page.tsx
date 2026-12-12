@@ -61,6 +61,8 @@ export default function ScanPage() {
 }
 
 function RepoHeader({ scan }: { scan: Scan }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
   return (
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
@@ -88,6 +90,19 @@ function RepoHeader({ scan }: { scan: Scan }) {
           )}
         </p>
       </div>
+      {scan.status === "done" && (
+        <Button
+          variant="secondary"
+          busy={busy}
+          onClick={async () => {
+            setBusy(true);
+            const r = await api<{ id: string }>("/api/scans", { method: "POST", body: JSON.stringify({ repo: scan.repo.full_name, fresh: true }) });
+            router.push(`/scan/${r.id}`);
+          }}
+        >
+          <RefreshCw className="h-4 w-4" /> Re-scan
+        </Button>
+      )}
     </header>
   );
 }
