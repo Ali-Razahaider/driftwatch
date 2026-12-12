@@ -244,3 +244,22 @@ class DeprecationChange(Base):
     new_value: Mapped[str] = mapped_column(Text, default="")
     source_url: Mapped[str] = mapped_column(Text, default="")
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class ContractRule(TimestampMixin, Base):
+    """A vendor rule about what a model accepts: rejected/ignored parameters, response shape, SDK-version breaks."""
+
+    __tablename__ = "contract_rules"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    key: Mapped[str] = mapped_column(String(120), unique=True)
+    vendor: Mapped[str] = mapped_column(String(60))
+    platform: Mapped[str] = mapped_column(String(60), index=True)
+    model_regex: Mapped[str] = mapped_column(Text)  # matched against the model ID used by a call
+    param: Mapped[str] = mapped_column(String(80))  # request field, or a code pattern key for response-shape rules
+    effect: Mapped[str] = mapped_column(String(30))  # rejected | ignored | unsupported | replaced | shape | sdk
+    replacement: Mapped[str] = mapped_column(Text, default="")
+    detect: Mapped[dict] = mapped_column(JSONB, default=dict)  # value_contains, apis, sdk {ecosystem, package, min_version}
+    summary: Mapped[str] = mapped_column(Text, default="")
+    quote: Mapped[str] = mapped_column(Text, default="")
+    quote_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    source_url: Mapped[str] = mapped_column(Text, default="")

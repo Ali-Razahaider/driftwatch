@@ -98,6 +98,12 @@ def verify_quote(quote: str, page: str, page_norm: str | None = None) -> bool:
     pn = page_norm if page_norm is not None else _norm(page)
     if q in pn:
         return True
+    full = re.sub(r"\s+", " ", re.sub(r"[`*_|\\\[\]]", " ", page.lower()))  # same page, parenthesised text kept
+    if re.sub(r"\s+", " ", q) in full:
+        return True
+    q_tight = re.sub(r"\s+", "", q)
+    if len(q_tight) >= 10 and q_tight in re.sub(r"\s+", "", full):  # spacing differs around code formatting
+        return True
     if len(q) < 20:
         return False
     return fuzz.partial_ratio(q, pn) >= 92
@@ -263,4 +269,84 @@ def extract(source: dict, markdown: str, today: date | None = None) -> list[dict
         return extract_static(source["url"], markdown, today)
     if source["parser"] == "eol_table":
         return extract_eol_table(markdown, today)
+    if source["parser"] == "contract_static":
+        return extract_contract_rules(source["url"], markdown)
     return extract_llm(source, markdown, today)
+
+
+# ---------------------------------------------------------------- contract rules (what a model accepts)
+# Each rule is verified against its source page on every refresh: the quote must appear on the fetched page.
+
+OPENAI_REASONING_SAMPLING = r"^(o1|o3|o4-mini|gpt-5)([-.].*)?$"  # GPT-6 tables list temperature as supported; excluded
+OPENAI_REASONING = r"^(o1|o3|o4-mini|gpt-5|gpt-6)([-.].*)?$"
+OPUS_55 = r"^claude-opus-5-5(-\d+)?$"
+GEMINI_36_PLUS = r"^gemini-(3\.(6|7|8|9)|[4-9](\.\d+)?)(-.*)?$"
+GEMINI_3_PLUS = r"^gemini-([3-9])(\.\d+)?(-.*)?$"
+
+CONTRACT_SOURCES = [
+    {"vendor": "openai", "platform": "openai", "title": "Azure OpenAI: reasoning models (parameter support)",
+     "url": "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/reasoning", "parser": "contract_static"},
+    {"vendor": "anthropic", "platform": "anthropic", "title": "Claude Opus 5.5 migration guide",
+     "url": "https://platform.claude.com/docs/en/models/opus-5-5/migration-guide", "parser": "contract_static"},
+    {"vendor": "anthropic", "platform": "anthropic", "title": "What's new in Claude Opus 5.5",
+     "url": "https://platform.claude.com/docs/en/about-claude/models/whats-new-claude-4-7", "parser": "contract_static"},
+    {"vendor": "anthropic", "platform": "anthropic", "title": "Claude API version 2026-10-21",
+     "url": "https://platform.claude.com/docs/en/api/migration-2026-10-21", "parser": "contract_static"},
+    {"vendor": "google", "platform": "gemini-api", "title": "What's new in Gemini 3.6",
+     "url": "https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.6", "parser": "contract_static"},
+]
+
+CONTRACT_ROWS = {
+    "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/reasoning": [
+        {"key": "openai.reasoning.max_tokens", "model_regex": OPENAI_REASONING, "param": "max_tokens", "effect": "rejected",
+         "replacement": "max_completion_tokens", "detect": {"apis": ["chat.completions.create"]},
+         "summary": "Reasoning models (o-series, GPT-5.x and later) reject max_tokens on Chat Completions",
+         "quote": "Reasoning models will only work with the `max_completion_tokens` parameter when using the Chat Completions API."},
+        *[{"key": f"openai.reasoning.{p}", "model_regex": OPENAI_REASONING_SAMPLING, "param": p, "effect": "rejected", "replacement": "",
+           "summary": f"o-series and GPT-5.x reasoning models don't support {p}",
+           "quote": "Reasoning models other than GPT-6 Astra don't support the following parameters:"}
+          for p in ("temperature", "top_p", "presence_penalty", "frequency_penalty", "logit_bias")],
+    ],
+    "https://platform.claude.com/docs/en/models/opus-5-5/migration-guide": [
+        *[{"key": f"anthropic.opus55.{p}", "model_regex": OPUS_55, "param": p, "effect": "rejected", "replacement": "",
+           "summary": f"Claude Opus 5.5 rejects {p} (400)",
+           "quote": "Omit `temperature`, `top_p`, and `top_k`. Use prompting to guide the model’s behavior."} for p in ("temperature", "top_p", "top_k")],
+        {"key": "anthropic.opus55.thinking", "model_regex": OPUS_55, "param": "thinking", "effect": "rejected",
+         "replacement": "effort", "detect": {"value_contains": ["disabled", "budget_tokens", "enabled"]},
+         "summary": "Claude Opus 5.5 rejects thinking: disabled and manual thinking budgets",
+         "quote": "Remove `thinking: {\"type\": \"disabled\"}` and `thinking: {\"type\": \"enabled\", ...}`; choose an effort level instead."},
+        {"key": "anthropic.opus55.content0", "model_regex": OPUS_55, "param": "content[0].text", "effect": "shape",
+         "replacement": "find the text block by type", "detect": {"pattern": r"\.content\[0\]\.text"},
+         "summary": "Claude Opus 5.5 responses start with thinking blocks; content[0] is not the text",
+         "quote": "A response can start with one or more `thinking` blocks before the first `text` block."},
+    ],
+    "https://platform.claude.com/docs/en/about-claude/models/whats-new-claude-4-7": [
+        {"key": "anthropic.opus55.tool_choice", "model_regex": OPUS_55, "param": "tool_choice", "effect": "rejected",
+         "replacement": "auto tool choice", "detect": {"value_contains": ["\"any\"", "'any'", "\"tool\"", "'tool'"]},
+         "summary": "Claude Opus 5.5 rejects forced tool use",
+         "quote": "Claude Opus 5.5 doesn’t support forced tool use."},
+    ],
+    "https://platform.claude.com/docs/en/api/migration-2026-10-21": [
+        *[{"key": f"anthropic.api20261021.{p}", "model_regex": r"^claude-", "param": p, "effect": "sdk", "replacement": "",
+           "detect": {"sdk": {"ecosystem": "PyPI", "package": "anthropic", "min_version": "2.0.0"}},
+           "summary": f"API version 2026-10-21 (anthropic Python SDK 2.0+) rejects {p} for every model",
+           "quote": "a request that sends `temperature`, `top_p`, or `top_k` returns a 400 error, even at the parameter’s default value."}
+          for p in ("temperature", "top_p", "top_k")],
+    ],
+    "https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.6": [
+        *[{"key": f"gemini.36.{p}", "model_regex": GEMINI_36_PLUS, "param": p, "effect": "ignored", "replacement": "",
+           "summary": f"Gemini 3.6 and later ignore {p}; future models will reject it",
+           "quote": "`temperature`, `top_p`, and `top_k` are deprecated and ignored."} for p in ("temperature", "top_p", "top_k")],
+        {"key": "gemini.3.candidate_count", "model_regex": GEMINI_3_PLUS, "param": "candidate_count", "effect": "unsupported",
+         "replacement": "", "summary": "candidate_count is unsupported in Gemini 3 and later",
+         "quote": "`candidate_count` (unsupported in Gemini 3 and later)"},
+        {"key": "gemini.36.thinking_budget", "model_regex": GEMINI_36_PLUS, "param": "thinking_budget", "effect": "replaced",
+         "replacement": "thinking_level", "summary": "thinking_budget is replaced by thinking_level",
+         "quote": "Replace `thinking_budget` with `thinking_level`"},
+    ],
+}
+
+
+def extract_contract_rules(url: str, markdown: str) -> list[dict]:
+    page_norm = _norm(markdown)
+    return [dict(r, quote_verified=verify_quote(r["quote"], markdown, page_norm)) for r in CONTRACT_ROWS.get(url, [])]

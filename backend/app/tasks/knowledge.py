@@ -17,7 +17,7 @@ from app.celery_app import celery
 from app.config import settings
 from app.db import session_scope
 from app.infra import redis_lock
-from app.models import Deprecation, DeprecationChange, Source
+from app.models import ContractRule, Deprecation, DeprecationChange, Source
 from app.olostep import client as olostep
 
 log = logging.getLogger(__name__)
@@ -28,7 +28,7 @@ def seed_sources() -> int:
     with session_scope() as db:
         existing = {s.url for s in db.scalars(select(Source))}
         n = 0
-        for s in librarian.SOURCES:
+        for s in librarian.SOURCES + librarian.CONTRACT_SOURCES:
             if s["url"] not in existing:
                 db.add(Source(vendor=s["vendor"], platform=s["platform"], title=s["title"], url=s["url"], parser=s["parser"]))
                 n += 1
@@ -94,6 +94,25 @@ def upsert_rows(source: dict, rows: list[dict]) -> dict:
     return {"added": added, "updated": updated}
 
 
+def upsert_contract_rules(source: dict, rows: list[dict]) -> dict:
+    verified = 0
+    with session_scope() as db:
+        for r in rows:
+            rule = db.scalar(select(ContractRule).where(ContractRule.key == r["key"]))
+            if not rule:
+                rule = ContractRule(key=r["key"])
+                db.add(rule)
+            rule.vendor, rule.platform = source["vendor"], source["platform"]
+            for k in ("model_regex", "param", "effect", "replacement", "summary", "quote", "quote_verified"):
+                setattr(rule, k, r.get(k, getattr(rule, k, None)) if k != "replacement" else r.get(k, ""))
+            rule.detect = r.get("detect", {})
+            rule.source_url = source["url"]
+            verified += 1 if r["quote_verified"] else 0
+        s = db.get(Source, source["id"])
+        s.item_count = len(rows)
+    return {"rules": len(rows), "verified": verified}
+
+
 @celery.task(name="knowledge.extract_source", bind=True, max_retries=2, default_retry_delay=120)
 def extract_source(self, source_id: int) -> dict:
     with session_scope() as db:
@@ -101,6 +120,11 @@ def extract_source(self, source_id: int) -> dict:
         src, markdown = _source_dict(s), s.snapshot or ""
     if not markdown:
         return {"source": src["url"], "skipped": "no snapshot"}
+    if src["parser"] == "contract_static":
+        rows = librarian.extract_contract_rules(src["url"], markdown)
+        res = upsert_contract_rules(src, rows)
+        log.info("librarian contracts %s: %s", src["url"], res)
+        return {"source": src["url"], **res}
     try:
         rows = librarian.extract(src, markdown)
     except Exception as exc:
