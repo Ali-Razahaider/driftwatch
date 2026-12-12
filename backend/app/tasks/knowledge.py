@@ -17,7 +17,7 @@ from app.celery_app import celery
 from app.config import settings
 from app.db import session_scope
 from app.infra import redis_lock
-from app.models import Deprecation, Source
+from app.models import Deprecation, DeprecationChange, Source
 from app.olostep import client as olostep
 
 log = logging.getLogger(__name__)
@@ -60,6 +60,7 @@ def store_snapshot(source_id: int, markdown: str) -> bool:
 def upsert_rows(source: dict, rows: list[dict]) -> dict:
     added = updated = 0
     with session_scope() as db:
+        first_read = (db.get(Source, source["id"]).item_count or 0) == 0  # initial import isn't "news"
         for r in rows:
             values = {"vendor": source["vendor"], "platform": source["platform"], "identifier": r["identifier"],
                       "kind": r["kind"], "status": r["status"], "behavior": r["behavior"], "announced_on": r.get("announced_on"),
@@ -72,12 +73,22 @@ def upsert_rows(source: dict, rows: list[dict]) -> dict:
                 # never let a weaker reading overwrite a verified one
                 if existing.quote_verified and not values["quote_verified"]:
                     continue
+                if values["quote_verified"] and existing.shutdown_on != values["shutdown_on"] and values["shutdown_on"]:
+                    db.add(DeprecationChange(platform=source["platform"], identifier=r["identifier"], change="date_changed",
+                                             old_value=str(existing.shutdown_on or ""), new_value=str(values["shutdown_on"]),
+                                             source_url=source["url"]))
+                elif values["quote_verified"] and existing.behavior != values["behavior"]:
+                    db.add(DeprecationChange(platform=source["platform"], identifier=r["identifier"], change="status_changed",
+                                             old_value=existing.behavior, new_value=values["behavior"], source_url=source["url"]))
                 for k, v in values.items():
                     setattr(existing, k, v)
                 updated += 1
             else:
                 db.execute(insert(Deprecation).values(**values).on_conflict_do_nothing())
                 added += 1
+                if not first_read and values["quote_verified"]:
+                    db.add(DeprecationChange(platform=source["platform"], identifier=r["identifier"], change="added",
+                                             new_value=str(values["shutdown_on"] or ""), source_url=source["url"]))
         s = db.get(Source, source["id"])
         s.item_count = len(rows)
     return {"added": added, "updated": updated}
