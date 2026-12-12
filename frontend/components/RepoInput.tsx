@@ -1,27 +1,40 @@
 "use client";
 
+import { ArrowRight, Check, CornerDownLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { api } from "@/lib/api";
-import { Button, cx } from "./ui";
+import { cx, Spinner } from "./ui";
 
-export const EXAMPLES = ["khoj-ai/khoj", "google-gemini/gemini-cli", "mem0ai/mem0", "browser-use/browser-use"];
+export const EXAMPLES = ["khoj-ai/khoj", "mem0ai/mem0", "google-gemini/gemini-cli", "browser-use/browser-use"];
 
-export function RepoInput({ size = "lg", autoFocus = false, showExamples = true }: { size?: "md" | "lg"; autoFocus?: boolean; showExamples?: boolean }) {
+/** owner/repo from anything a person might paste: owner/repo, a GitHub URL (any page in the repo), or a git@ remote. */
+export function normalizeRepo(raw: string): string | null {
+  const v = raw.trim().replace(/\.git$/, "").replace(/\/+$/, "");
+  if (!v) return null;
+  const m =
+    v.match(/^git@github\.com:([\w.-]+)\/([\w.-]+)$/i) ||
+    v.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+)/i) ||
+    v.match(/^([\w.-]+)\/([\w.-]+)$/);
+  return m ? `${m[1]}/${m[2]}` : null;
+}
+
+export function RepoInput({ autoFocus = false, showExamples = true, dark = false }: { autoFocus?: boolean; showExamples?: boolean; dark?: boolean; size?: "md" | "lg" }) {
   const router = useRouter();
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const repo = useMemo(() => normalizeRepo(value), [value]);
 
-  async function go(repo: string) {
-    if (!repo.trim()) {
-      setError("Paste a GitHub repo, like owner/name.");
+  async function go(target: string | null) {
+    if (!target) {
+      setError(value.trim() ? "That doesn't look like a GitHub repo. Try owner/name or a github.com link." : "Paste a GitHub repo, like owner/name.");
       return;
     }
     setBusy(true);
     setError("");
     try {
-      const res = await api<{ id: string }>("/api/scans", { method: "POST", body: JSON.stringify({ repo: repo.trim() }) });
+      const res = await api<{ id: string }>("/api/scans", { method: "POST", body: JSON.stringify({ repo: target }) });
       router.push(`/scan/${res.id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't start the scan.");
@@ -34,35 +47,70 @@ export function RepoInput({ size = "lg", autoFocus = false, showExamples = true 
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          go(value);
+          go(repo);
         }}
         className={cx(
-          "flex items-center gap-2 rounded-full bg-panel p-1.5 shadow-[0_0_0_1px_var(--color-line),0_12px_32px_-16px_rgba(15,20,25,.25)] transition-shadow focus-within:shadow-[0_0_0_2px_var(--color-ink),0_12px_32px_-16px_rgba(15,20,25,.25)]",
-          size === "lg" && "sm:p-2",
+          "group relative rounded-2xl p-2 transition-shadow",
+          dark
+            ? "bg-[#152036] shadow-[0_0_0_1px_#2a3850] focus-within:shadow-[0_0_0_2px_#6e8bff]"
+            : "bg-panel shadow-[0_0_0_1px_var(--color-line),0_18px_40px_-24px_rgba(15,23,36,.35)] focus-within:shadow-[0_0_0_2px_var(--color-ink),0_18px_40px_-24px_rgba(15,23,36,.35)]",
         )}
       >
-        <span className="hidden pl-4 font-mono text-sm text-ink-3 sm:inline">github.com/</span>
-        <label htmlFor="repo" className="sr-only">
-          GitHub repository
-        </label>
-        <input
-          id="repo"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          autoFocus={autoFocus}
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="owner/repo"
-          className={cx("min-w-0 flex-1 bg-transparent pl-4 font-mono outline-none placeholder:text-ink-3 focus-visible:outline-none sm:pl-0", size === "lg" ? "py-2 text-[16px]" : "py-1.5 text-sm")}
-        />
-        <Button type="submit" variant="fuse" busy={busy} size={size === "lg" ? "lg" : "md"}>
-          Scan repo
-        </Button>
+        <div className="flex items-center gap-2">
+          <span className={cx("hidden pl-3 font-mono text-[15px] sm:inline", dark ? "text-[#6f7d94]" : "text-ink-3")}>github.com/</span>
+          <label htmlFor={dark ? "repo-2" : "repo"} className="sr-only">
+            GitHub repository
+          </label>
+          <input
+            id={dark ? "repo-2" : "repo"}
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setError("");
+            }}
+            autoFocus={autoFocus}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="owner/repo or a GitHub link"
+            className={cx(
+              "min-w-0 flex-1 bg-transparent py-3 pl-3 font-mono text-[16px] outline-none focus-visible:outline-none sm:pl-0",
+              dark ? "text-white placeholder:text-[#56657d]" : "text-ink placeholder:text-ink-3",
+            )}
+          />
+          <button
+            type="submit"
+            disabled={busy}
+            className={cx(
+              "inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-3 text-[15px] font-semibold transition-all disabled:opacity-70 sm:px-5",
+              repo ? "bg-fuse text-white shadow-[0_8px_20px_-8px_rgba(47,85,240,.8)]" : dark ? "bg-[#22304a] text-[#c9d2e0]" : "bg-ink text-white",
+            )}
+          >
+            {busy ? <Spinner /> : null}
+            <span>{busy ? "Starting" : "Scan"}</span>
+            {!busy && <ArrowRight className="h-4 w-4 transition-transform group-focus-within:translate-x-0.5" />}
+          </button>
+        </div>
+        <div className={cx("flex items-center justify-between gap-3 px-3 pt-2 pb-1 text-[13px]", dark ? "text-[#8d99ad]" : "text-ink-3")}>
+          {repo ? (
+            <span className="flex min-w-0 items-center gap-1.5 text-safe">
+              <Check className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">
+                <span className="font-mono">{repo}</span>
+                <span className={dark ? "text-[#8d99ad]" : "text-ink-3"}> · Scout reads the default branch, nothing runs</span>
+              </span>
+            </span>
+          ) : (
+            <span>Public repos · read-only · results in about a minute</span>
+          )}
+          <span className="hidden items-center gap-1 sm:flex">
+            <CornerDownLeft className="h-3.5 w-3.5" /> to scan
+          </span>
+        </div>
       </form>
-      {error && <p className="mt-2 px-4 text-sm text-red">{error}</p>}
+      {error && <p className="mt-2 px-1 text-sm text-red">{error}</p>}
       {showExamples && (
-        <div className="mt-4 flex flex-wrap items-center gap-1.5 text-sm text-ink-3">
-          <span className="mr-1">Try</span>
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px]">
+          <span className={dark ? "text-[#8d99ad]" : "text-ink-3"}>Or try</span>
           {EXAMPLES.map((ex) => (
             <button
               key={ex}
@@ -72,8 +120,13 @@ export function RepoInput({ size = "lg", autoFocus = false, showExamples = true 
                 setValue(ex);
                 go(ex);
               }}
-              className="rounded-full bg-panel px-2.5 py-1 font-mono text-[12.5px] text-ink-2 shadow-[0_0_0_1px_var(--color-line)] hover:text-ink hover:shadow-[0_0_0_1px_var(--color-ink-3)]"
+              className={cx(
+                "inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-1 font-mono text-[12.5px] transition-all hover:-translate-y-px",
+                dark ? "bg-[#152036] text-[#c9d2e0] ring-1 ring-[#2a3850] hover:ring-[#6e8bff]" : "bg-panel text-ink-2 ring-1 ring-line hover:text-ink hover:ring-ink-3",
+              )}
             >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`https://github.com/${ex.split("/")[0]}.png?size=40`} alt="" className="h-5 w-5 rounded-full bg-line" loading="lazy" />
               {ex}
             </button>
           ))}

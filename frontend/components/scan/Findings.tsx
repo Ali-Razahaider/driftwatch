@@ -9,7 +9,7 @@ import { CodeLines } from "../Report";
 import { cx, StateChip } from "../ui";
 
 const DOT: Record<string, string> = {
-  exploded: "bg-red", rerouted: "bg-violet", unsupported: "bg-orange", ticking: "bg-fuse", deprecated: "bg-ink-3",
+  exploded: "bg-red", rerouted: "bg-violet", unsupported: "bg-orange", ticking: "bg-signal", deprecated: "bg-ink-3",
   rejected: "bg-red", ignored: "bg-amber", shape: "bg-orange", replaced: "bg-violet", upgrade: "bg-violet", conditional: "bg-violet",
   exploited: "bg-red", reachable: "bg-red", imported: "bg-orange", not_called: "bg-ink-3", indirect: "bg-line", dev_only: "bg-line",
 };
@@ -109,12 +109,15 @@ export function whyItMatters(f: Finding): string {
   }
 }
 
-export function FindingList({ title, items, selected, onSelect, hint }: { title: string; items: Finding[]; selected?: number; onSelect: (f: Finding) => void; hint?: string }) {
+export function FindingList({ title, items, selected, onSelect, hint, tone }: { title: string; items: Finding[]; selected?: number; onSelect: (f: Finding) => void; hint?: string; tone?: "signal" | "breach" }) {
   if (!items.length) return null;
   return (
     <div>
-      <p className="flex items-baseline justify-between px-3 pb-2 text-[12.5px] font-semibold text-ink-3">
-        <span>{title}</span>
+      <p className={cx("flex items-baseline justify-between px-3 pb-1 text-[13px] font-semibold", tone === "signal" ? "text-orange" : tone === "breach" ? "text-red" : "text-ink-3")}>
+        <span className="flex items-center gap-2">
+          {tone && <span className={cx("h-2 w-2 rounded-full", tone === "signal" ? "bg-signal" : "bg-breach")} />}
+          {title}
+        </span>
         <span className="tabular-nums">{items.length}</span>
       </p>
       {hint && <p className="px-3 pb-2 text-[12px] text-ink-3">{hint}</p>}
@@ -214,7 +217,7 @@ export function FindingDetail({ f, repo, sha, scanId }: { f: Finding; repo: stri
 
       <Block title="Fix">
         <p className="text-[15px]">
-          <Ticks text={f.fix || "No vendor-recommended replacement. Ask the agent for options."} />
+          <Ticks text={f.fix || "No vendor-recommended replacement. Ask Mender for options."} />
         </p>
         {(f.category === "break" ? d.scope === "prod" : vulns.some((v) => v.fixed.length > 0)) && <FixPanel findingId={f.id} identifier={f.identifier} />}
       </Block>
@@ -291,8 +294,8 @@ function AgentThread({ f, scanId }: { f: Finding; scanId: string }) {
           <span className="h-2 w-2 rounded-full bg-fuse" />
         </span>
         <div>
-          <p className="text-sm font-semibold leading-tight">Ask the agent</p>
-          <p className="text-[12px] text-ink-3">It reads your repo, checks the vendor docs, and writes the fix</p>
+          <p className="text-sm font-semibold leading-tight">Ask Mender</p>
+          <p className="text-[12px] text-ink-3">Mender reads your repo, checks the vendor docs, and writes the fix</p>
         </div>
       </div>
       <div className="space-y-5 px-5 py-5">

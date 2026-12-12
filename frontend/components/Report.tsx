@@ -235,7 +235,7 @@ export function WatchForm({ repo }: { repo: string }) {
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; msg: string; secret?: string | null } | null>(null);
-  const placeholder = { gchat: "https://chat.googleapis.com/v1/spaces/…", slack: "https://hooks.slack.com/services/…", webhook: "https://your-app.com/hooks/defuse" }[channel];
+  const placeholder = { gchat: "https://chat.googleapis.com/v1/spaces/…", slack: "https://hooks.slack.com/services/…", webhook: "https://your-app.com/hooks/driftwatch" }[channel];
   return (
     <form
       onSubmit={async (e) => {

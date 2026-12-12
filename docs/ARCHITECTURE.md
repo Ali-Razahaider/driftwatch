@@ -1,93 +1,83 @@
-# Defuse — architecture
+# Driftwatch: architecture
 
-> Paste a GitHub repo. Defuse finds the time bombs in it: retired AI models, runtimes and CI actions
-> hard-coded in your code (with the vendor's own notice and date), plus the few dependency
-> vulnerabilities that actually matter (exploited in the wild, or called by your code).
-> Then it keeps watching, and you can ask its agent anything about your stack and the live web.
+> Continuous monitoring for engineering and security teams. A team of six agents ("the Watch") watches the vendors, models, runtimes and packages a team's repos depend on, and reports which change will cause an outage (**will break**) or a breach (**can be exploited**), at the exact line, with the vendor's own words and the fix.
 
-## Topology
+![Architecture](architecture.png)
 
-```
-                 browser                        API clients / CI / webhooks
-                    │                                     │
-              ┌─────▼─────────────────────────────────────▼─────┐
-              │ Caddy :8090   /api/* → api      /* → web         │  (SSE unbuffered)
-              └─────┬───────────────────────────────┬────────────┘
-                    │                               │
-        ┌───────────▼───────────┐       ┌───────────▼───────────┐
-        │ web  (Next.js 16)     │       │ api  (FastAPI, 4 workers)
-        │ landing, live scan,   │       │ scans · reports · dataset
-        │ report, dataset,      │       │ copilot chat (SSE)    │
-        │ copilot chat, docs    │       │ API keys · watches    │
-        └───────────────────────┘       │ badges · OG cards     │
-                                        └───────────┬───────────┘
-                                 enqueue │          │ read/write
-                    ┌────────────────────▼──┐   ┌───▼──────────┐
-                    │ Redis 7               │   │ Postgres 16  │
-                    │ broker · rate limits  │   │ dataset,     │
-                    │ locks · pub/sub (SSE) │   │ scans,       │
-                    │ caches · credit cap   │   │ findings,    │
-                    └──┬──────────┬─────────┘   │ chats, keys  │
-                       │          │             └──────────────┘
-      ┌────────────────▼─┐  ┌─────▼────────────┐  ┌──────────────────┐
-      │ worker-scan      │  │ worker-web       │  │ worker-llm       │
-      │ queue: scan      │  │ queue: web,notify│  │ queue: llm       │
-      │ Fetcher→Inventory│  │ Olostep scrapes, │  │ Librarian agent  │
-      │ →Breaks→Advisory │  │ batches, retrieve│  │ (vendor page →   │
-      │ →Analyst→Reach→  │  │ webhook delivery │  │  verified rows)  │
-      │ Verdict          │  └──────────────────┘  └──────────────────┘
-      │ /workspace vol   │        beat: daily refresh · watches · housekeeping
-      └──────────────────┘        flower: task monitor (127.0.0.1:5556)
-```
+## The Watch
 
-## The agents
+Eleven implementation steps folded into six agents, each with one job:
 
-| Agent | What it does | Tools / data |
-|---|---|---|
-| **Librarian** | Reads vendor retirement pages and turns them into dataset rows (identifier, platform, shutdown date, behaviour, replacement), each with a verbatim quote verified against the page | Olostep Scrapes + Batches, LLM structured output, fuzzy quote check |
-| **Fetcher** | Streams a public repo snapshot safely (size caps, no symlinks/traversal, nothing executed) | GitHub codeload |
-| **Inventory** | Parses lockfiles: npm, PyPI, Go, crates.io, RubyGems, Packagist | pure parsers |
-| **Breaks** | Matches retiring identifiers in code/config with precision rules (quoted literals only, comments/docs ignored, tests separated, hard-coded vs mentioned, per-platform dates) | dataset |
-| **Advisories** | Finds vulnerable package versions and enriches them | OSV.dev, CISA KEV, FIRST EPSS |
-| **Analyst** | Reads an advisory (and, if thin, its reference page via Olostep) to name the vulnerable functions and the exposure condition; cached per advisory | Olostep Scrapes, LLM |
-| **Reach** | Does *your* code import the package / call the vulnerable function? Every verdict cites file:line | code index |
-| **Verdict** | States (exploded · rerouted · unsupported · ticking / exploited · reachable · imported · not reachable), grade, headline | — |
-| **Fixer** | Reads affected files at the scanned commit (raw.githubusercontent), proposes line edits, keeps only edits whose "before" matches the file, builds a unified diff. Follows replacement chains through the dataset so it never suggests a retired model | LLM, dataset |
-| **Copilot** | Chat agent with tools: search the web, ask the web (cited), read any page, look up retirements, check a package, scan a repo, read a scan | Olostep Searches, Answers, Scrapes; dataset; OSV/KEV/EPSS; scan pipeline |
+| Agent | Job | Code | Runs on |
+|---|---|---|---|
+| **Herald** | Reads vendor retirement pages, migration guides and changelogs through Olostep. Extracts retirements (identifier, platform, shutdown date, behaviour, replacement) and parameter rules (model regex, parameter, effect). Keeps a row only while its verbatim quote is still on the page. Records changes (`added`, `date_changed`, `status_changed`). | `agents/librarian.py`, `tasks/knowledge.py` | worker-web (fetch), worker-llm (extract) |
+| **Scout** | Streams the repo at one commit (size caps, no symlinks, nothing executed) and maps every LLM call, model ID, runtime, CI action and lockfile package. | `scanner/repo.py`, `scanner/inventory.py`, `scanner/paths.py` | worker-scan |
+| **Warden** | What will break. Models retired or rerouted, runtimes and CI actions past end of life (`scanner/breaks.py`). Parameters a model rejects or silently ignores, per call, including raw HTTP payloads (`scanner/contracts.py`). | `scanner/breaks.py`, `scanner/contracts.py` | worker-scan |
+| **Tracer** | What can be exploited. OSV advisories for each package version, CISA KEV and EPSS, an LLM reading of each advisory to name the vulnerable function (cached per advisory), then reachability: does your code import the package and call that function? | `scanner/vulns.py`, `agents/analyst.py`, `scanner/reach.py` | worker-scan, worker-llm |
+| **Marshal** | Ranks findings, grades the repo, writes the headline. Hourly, checks for **signals** (new KEV entries, new vendor changes) and re-scans every monitored repo. Diffs findings by fingerprint and alerts only on what's new. | `tasks/scan.py` (verdict), `tasks/monitor.py`, `tasks/notify.py` | worker-scan, worker-web, beat |
+| **Mender** | Chat agent with your repo open at the scanned commit. Its tools are search, read and list repo files, read findings, check a package, look up retirements, and search, ask or read the web through Olostep. Writes patches whose "before" must match the file, and follows replacement chains so it never suggests a model that is also retiring. | `agents/copilot.py`, `agents/fixer.py`, `scanner/repo_cache.py` | api (SSE) |
 
 ## Flows
 
-**Dataset upkeep (daily, Beat → worker-web → worker-llm)**
-1. One Olostep **Batch** fetches every vendor source page (OpenAI, Anthropic, Gemini API, Vertex AI, Mistral, Cohere, Groq, Bedrock, Lambda, GitHub Actions …).
-2. Content hash diff → only changed pages go to the Librarian.
-3. Rows upserted; a verified row is never overwritten by an unverified reading.
+**Scan (one Celery task, 30–90 s)**
+Scout → Warden → Tracer → Marshal. Every step emits events to Redis pub/sub (`scan:{id}`) and Postgres, so the live view is replayable over SSE. Interactive scans use the `scan` queue; monitoring and report scans use `scan_bulk`, so they never delay a person waiting.
 
-**Scan (worker-scan, one task per scan, ~5–90 s)**
-Fetcher → Inventory → Breaks → Contracts (verified vendor rules per LLM call) → Advisories (OSV batch, KEV, EPSS) → Analyst (top N, cached) → Reach → Verdict.
-Every step publishes events to `scan:{id}` (Redis pub/sub) and persists them (replayable SSE).
+**Monitoring (the loop that makes it continuous)**
+1. A user turns on monitoring for a repo: in-app, Slack, Google Chat, or a signed webhook.
+2. **Hourly**, Marshal's `monitor.check_signals` pulls the CISA KEV catalog and Herald's new vendor changes. Anything new becomes a signal: it's shown in the live feed on the site and in `/api/signals`.
+3. On any new signal, every monitored repo is re-scanned right away. On top of that there is a daily re-scan.
+4. `notify.after_watch_scan` diffs finding fingerprints against the previous scan and delivers only new ones. Every alert is also kept for the Monitor page.
 
-**Watch (daily)** re-scans watched repos, diffs finding fingerprints against the previous scan, and delivers only what's new (signed webhook, Google Chat, Slack).
+**Knowledge upkeep (daily)**
+One Olostep batch fetches every source page. Content hashes skip unchanged pages. Herald extracts from changed pages only, and a verified row is never overwritten by an unverified reading.
 
-**State of the stack (weekly, Beat)** scans a curated list of ~40 popular repos (trigger `report`, lighter Analyst budget) and aggregates hard-coded production findings only.
+**Mender chat**
+A tool loop on the LLM chain (Gemini with fallbacks), at most 8 rounds. Each tool call streams to the UI as it happens, and answers cite sources.
 
-**Change log** the Librarian records `added` / `date_changed` / `status_changed` events when a vendor page changes (not on first import) → `/api/retirements/changes`, RSS.
+## Topology (Docker Compose)
 
-**Copilot chat (api, streaming)** tool loop on the LLM chain; each tool call is streamed to the UI as it happens; answers cite sources.
+| Service | Role |
+|---|---|
+| caddy `:8090` | `/api/*` → api, everything else → web, SSE unbuffered |
+| web | Next.js 16: landing, live scan, report, monitor |
+| api | FastAPI (4 workers): scans, signals, watches, Mender chat, badges |
+| worker-scan / worker-bulk | the scan pipeline (interactive / monitoring + reports) |
+| worker-web | Olostep fetches, alert delivery, signals |
+| worker-llm | Herald extraction, Tracer's advisory reading |
+| beat | hourly signals, daily refresh and re-scans, housekeeping |
+| postgres 16, redis 7 | state; queues, pub/sub, caches, rate limits, Olostep credit cap |
+| flower | task monitor on 127.0.0.1:5556 |
 
-## Developer platform
-- `POST /api/v1/scans` `{repo}` → `{id, status_url}` · `GET /api/v1/scans/{id}` → summary + findings
-- `GET /api/v1/retirements?q=&platform=&before=` → the dataset
-- `POST /api/v1/watches` `{repo, channel, url}` → daily diff notifications (HMAC-signed webhooks)
-- `POST /api/v1/chat` → copilot (SSE)
-- API keys: `dfs_…`, stored hashed (SHA-256 + pepper), per-key rate limits.
-- Badge: `/api/badge/{owner}/{repo}.svg` · Share card: `/scan/{id}/opengraph-image`
+```mermaid
+flowchart LR
+  V[Vendor notices] -->|Olostep| H(Herald)
+  K[CISA KEV · OSV · EPSS] --> T(Tracer)
+  G[GitHub repo] --> S(Scout)
+  H -->|verified rules| W(Warden)
+  S --> W --> T --> M(Marshal)
+  M -->|findings| DB[(Postgres)]
+  M -->|events| R[(Redis)]
+  R -->|SSE| UI[Web UI]
+  K -->|hourly signals| M
+  H -->|vendor changes| M
+  M -->|new findings only| A[Slack · Google Chat · webhook · in-app]
+  UI <-->|chat| Me(Mender)
+```
 
 ## Reliability
-- Celery: `acks_late`, `reject_on_worker_lost`, prefetch 1, time limits, dead-letter table.
-- Olostep: hard credit cap in Redis, retries with backoff, full usage ledger.
-- LLM: multi-provider chain (Gemini → OpenRouter free models), per-model RPM/TPM limits, cooldown on 429.
-- Caching: OSV advisories + Analyst readings in Postgres (read once, reused by every repo); KEV 12 h, EPSS 24 h in Redis.
-- Safety: repos are only read, never executed; size and file-count caps; per-IP scan limits.
+
+- **Celery:** `acks_late`, `reject_on_worker_lost`, prefetch 1, time limits, failed-task table.
+- **Olostep:** hard credit cap in Redis, retries with backoff, usage ledger.
+- **LLM:** model fallback chain with per-model cooldowns. Analyses aren't cached when the model failed.
+- **Downloads:** a 240-second deadline, so very large repos fail fast with a clear message.
+- **Safety:** repos are read, never executed; size and file-count caps; per-IP scan and watch limits; webhooks signed with HMAC-SHA256.
 
 ## Data model
-`sources` → `deprecations` (the dataset) · `advisories` (OSV cache + analysis) · `repos` → `scans` → `findings`, `scan_events` · `watches` · `api_keys` · `conversations` → `messages` · `api_usage` (ledger) · `failed_tasks`
+
+- `sources` → `deprecations`, `contract_rules` (Herald's knowledge)
+- `deprecation_changes` (signals)
+- `advisories` (OSV cache + analysis)
+- `repos` → `scans` → `findings`, `scan_events`
+- `watches` (monitoring; alert history in Redis)
+- `conversations` → `messages`
+- `api_usage`, `failed_tasks`

@@ -1,95 +1,180 @@
 "use client";
 
 import { ArrowUpRight } from "lucide-react";
-import { AgentReplay } from "@/components/landing/AgentReplay";
+import { Alerts } from "@/components/landing/Alerts";
+import { Feed, LiveBar } from "@/components/landing/Feed";
+import { Horizon } from "@/components/landing/Horizon";
+import { ReachPath } from "@/components/landing/ReachPath";
 import { RequestInspector } from "@/components/landing/RequestInspector";
-import { TerminalReplay } from "@/components/landing/TerminalReplay";
+import { Steps } from "@/components/landing/Steps";
 import { useInView } from "@/components/landing/useInView";
+import { Watch } from "@/components/landing/Watch";
 import { RepoInput } from "@/components/RepoInput";
 import { cx } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
-
-const MODES = [
-  {
-    tone: "text-violet",
-    dot: "bg-violet",
-    name: "Retired",
-    what: "The vendor shuts the model down. Every request returns 404.",
-    story: "739 GitHub issues this year report Anthropic\u2019s not_found_error for a Claude model, ten times last year\u2019s count.",
-    src: ["GitHub issue search", "https://github.com/search?q=%22not_found_error%22+%22model%3A+claude%22+created%3A%3E%3D2026-01-01&type=issues"],
-  },
-  {
-    tone: "text-red",
-    dot: "bg-red",
-    name: "Rejected",
-    what: "A newer model refuses a parameter your code sends. Every request returns 400.",
-    story: "OpenClaw sent max_tokens to GPT-5.2: one renamed parameter, 100% of requests failed, and the retries failed too.",
-    src: ["Write-up", "https://dev.to/oolongtea2026/the-one-parameter-that-broke-every-gpt-5-call-5ead"],
-  },
-  {
-    tone: "text-orange",
-    dot: "bg-amber",
-    name: "Silently ignored",
-    what: "The request succeeds, but your setting stopped doing anything. No error, no warning.",
-    story: "Gemini 3.6 and later ignore temperature. One team's reasoning_effort was dropped for 13 days before anyone noticed.",
-    src: ["Postmortem", "https://wallabytoken.com/blog/p/reasoning-effort-silent-drop"],
-  },
-];
-
-const ISSUES = [
-  ["openai/openai-agents-js", "Chat Completions model sends deprecated max_tokens, which reasoning models reject", "https://github.com/openai/openai-agents-js/issues/2843"],
-  ["github/copilot-cli", "Chat Completions sends unsupported max_tokens for GPT-5.1", "https://github.com/github/copilot-cli/issues/5677"],
-  ["ClickHouse/ClickHouse", "Unsupported parameter: 'max_tokens' with newer OpenAI models", "https://github.com/ClickHouse/ClickHouse/issues/132808"],
-  ["lobehub/lobehub", "Sends top_p/temperature to gpt-6-luna, request rejected", "https://github.com/lobehub/lobehub/issues/22657"],
-  ["mem0ai/mem0", "GPT-6 models send unsupported max_tokens instead of max_completion_tokens", "https://github.com/mem0ai/mem0/issues/7836"],
-  ["SAP/ai-sdk-python", "Proxy forwards unsupported 'temperature' and 'n' to reasoning models", "https://github.com/SAP/ai-sdk-python/issues/231"],
-  ["confident-ai/deepeval", "Always sends temperature=0.0, so servers that reject it return 400", "https://github.com/confident-ai/deepeval/issues/3959"],
-  ["TanStack/schemas", "Probe sends max_tokens, which GPT-6.2 rejects", "https://github.com/TanStack/schemas/issues/838"],
-];
+import { FAQ, ISSUES, MOMENTS, STATS } from "@/lib/content";
 
 export default function Landing() {
   return (
     <>
+      <LiveBar />
+
       {/* ------------------------------------------------------------ hero */}
-      <section id="top" className="mx-auto max-w-6xl px-4 pt-14 sm:px-6 sm:pt-24">
-        <div className="max-w-4xl">
-          <p className="rise inline-flex items-center gap-2 rounded-full bg-panel px-3 py-1 text-[13px] text-ink-2 shadow-[0_0_0_1px_var(--color-line)]">
-            <span className="h-1.5 w-1.5 rounded-full bg-fuse" /> For teams shipping LLM features
+      <section id="start" className="relative scroll-mt-24">
+        <div className="grain pointer-events-none absolute inset-x-0 top-0 h-[560px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />
+        <div className="relative mx-auto max-w-6xl px-4 pt-14 sm:px-6 sm:pt-20">
+          <p className="rise flex items-center gap-2 text-[14px] font-medium text-ink-2">
+            <span className="h-px w-8 bg-ink-3" /> Continuous monitoring for engineering and security teams
           </p>
-          <h1 className="display rise mt-7 text-[3.2rem] text-balance sm:text-[5.6rem]" style={{ animationDelay: "80ms" }}>
-            Your LLM calls are dependencies. Nothing checks them.
+          <h1 className="display rise mt-6 max-w-5xl text-[3.1rem] text-balance sm:text-[5.4rem]" style={{ animationDelay: "80ms" }}>
+            The ground moves under your code every day.
           </h1>
-          <p className="rise mt-7 max-w-2xl text-[18px] leading-relaxed text-ink-2" style={{ animationDelay: "180ms" }}>
-            {BRAND.name} reads every call to OpenAI, Anthropic and Gemini in your repo and flags the ones that will be rejected, the settings that are
-            silently ignored, and the models being retired, with the vendor&apos;s own words and the fix.
-          </p>
-          <div className="rise mt-10 max-w-xl" style={{ animationDelay: "280ms" }}>
-            <RepoInput autoFocus />
+          <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
+            <p className="rise max-w-xl text-[18px] leading-relaxed text-ink-2" style={{ animationDelay: "180ms" }}>
+              Models get retired. Parameters stop working. A library you shipped last year lands on the list attackers use. {BRAND.name} is a team of agents
+              that watches everything your repos depend on and tells you which change will cause an outage or a breach, at the exact line, before it happens.
+            </p>
+            <div className="rise" style={{ animationDelay: "260ms" }}>
+              <RepoInput />
+            </div>
           </div>
-          <p className="rise mt-4 text-[13px] text-ink-3" style={{ animationDelay: "340ms" }}>
-            Read-only · Public GitHub repos · Results in under a minute ·{" "}
-            <a href="/repo/khoj-ai/khoj" className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
-              See an example report
-            </a>
+        </div>
+        <div className="rise relative mx-auto mt-14 max-w-6xl px-3 sm:px-6" style={{ animationDelay: "380ms" }}>
+          <Horizon />
+          <p className="mt-3 px-1 text-[13px] text-ink-3">
+            Live from {BRAND.name}&apos;s own feeds: CISA&apos;s Known Exploited Vulnerabilities catalog and quote-verified vendor shutdown notices.
           </p>
         </div>
       </section>
 
-      <section className="rise mx-auto mt-16 max-w-6xl px-3 sm:px-6" style={{ animationDelay: "420ms" }}>
-        <RequestInspector />
+      {/* ------------------------------------------------------------ stakes */}
+      <section className="mx-auto mt-24 max-w-6xl px-4 sm:px-6">
+        <div className="grid gap-px overflow-hidden rounded-[20px] bg-line ring-1 ring-line sm:grid-cols-2 lg:grid-cols-4">
+          {STATS.map((s) => (
+            <div key={s.n} className="flex flex-col bg-panel p-6">
+              <p className="display text-[2.6rem]">{s.n}</p>
+              <p className="mt-3 flex-1 text-[14.5px] leading-relaxed text-ink-2">{s.label}</p>
+              <a href={s.src.url} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 text-[12.5px] text-ink-3 hover:text-ink">
+                {s.src.label} <ArrowUpRight className="h-3 w-3" />
+              </a>
+            </div>
+          ))}
+        </div>
       </section>
 
-      {/* ------------------------------------------------------------ three ways */}
-      <Section id="why" title="Three ways an LLM call breaks" sub="Vendors change models and parameters every few months. Your code finds out in production.">
-        <Modes />
+      {/* ------------------------------------------------------------ problem */}
+      <Section id="problem" kicker="The problem" title="Nobody on the team is watching all of it." sub="Teams are big, vendors ship weekly, and exploits now land the day a bug is published. The quiet changes are the ones that hurt.">
+        <Moments />
       </Section>
 
-      {/* ------------------------------------------------------------ in the wild */}
-      <Section
-        title="It's already happening in repos you know"
-        sub="813 GitHub issues this year report the max_tokens rejection alone. A few from projects you may use:"
-      >
-        <ul className="divide-y divide-line overflow-hidden rounded-[22px] bg-panel shadow-[0_0_0_1px_var(--color-line)]">
+      {/* ------------------------------------------------------------ the watch */}
+      <section id="watch" className="mt-32 scroll-mt-20 bg-stage py-24 text-white sm:py-28">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <p className="text-[14px] font-medium text-sweep">{BRAND.stack}</p>
+          <h2 className="display mt-4 max-w-3xl text-[2.6rem] text-balance sm:text-[4rem]">Now picture a watch that never sleeps.</h2>
+          <p className="mt-5 max-w-2xl text-[17px] leading-relaxed text-[#c9d2e0]">
+            Six agents, each with one job. Herald reads the vendors, Scout maps your code, Warden and Tracer find what breaks and what&apos;s exploitable, Marshal
+            decides what matters and tells you, Mender fixes it.
+          </p>
+          <div className="mt-14">
+            <Watch />
+          </div>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------------ how */}
+      <Section id="how" kicker="How it works" title="Repo in. Risk out. Watching in between.">
+        <Steps />
+      </Section>
+
+      {/* ------------------------------------------------------------ two kinds of risk */}
+      <Section kicker="What it catches" title="Two kinds of risk, one list." sub="Ranked together, because an outage and a breach both land on the same team.">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="flex min-w-0 flex-col rounded-[20px] bg-panel p-6 ring-1 ring-line sm:p-7">
+            <p className="flex items-center gap-2 text-[14px] font-semibold text-orange">
+              <span className="h-2 w-2 rounded-full bg-signal" /> What will break
+            </p>
+            <p className="mt-3 text-[17px] leading-relaxed text-ink-2">
+              Models retired or silently rerouted. Parameters a newer model rejects or ignores. Runtimes and CI actions past end of life. Each with the vendor&apos;s
+              own words.
+            </p>
+            <div className="mt-6">
+              <RequestInspector stacked />
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col rounded-[20px] bg-panel p-6 ring-1 ring-line sm:p-7">
+            <p className="flex items-center gap-2 text-[14px] font-semibold text-red">
+              <span className="h-2 w-2 rounded-full bg-breach" /> What can be exploited
+            </p>
+            <p className="mt-3 text-[17px] leading-relaxed text-ink-2">
+              Vulnerabilities attackers are using right now, and the ones your code actually reaches. The rest goes to the bottom of the list, where it belongs.
+            </p>
+            <div className="mt-6">
+              <ReachPath />
+            </div>
+            <p className="mt-4 text-[12.5px] text-ink-3">From a real scan of mem0ai/mem0.</p>
+          </div>
+        </div>
+      </Section>
+
+      {/* ------------------------------------------------------------ alerts */}
+      <Section kicker="Monitoring" title="Alerts where your team already works.">
+        <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+          <div className="space-y-5 text-[16.5px] leading-relaxed text-ink-2">
+            <p>
+              Monitor a repo and Marshal takes the night watch. It re-checks every day, and within the hour when CISA adds a vulnerability or a vendor announces a
+              retirement.
+            </p>
+            <p>
+              You hear only about what&apos;s <b className="font-semibold text-ink">new</b> to that repo, with the line, the evidence and the fix. No digest of
+              four hundred CVEs.
+            </p>
+            <ul className="space-y-2 text-[15px]">
+              {["Slack and Google Chat", "Signed webhooks (HMAC-SHA256) for your own tooling", "README badge with the repo's grade"].map((x) => (
+                <li key={x} className="flex gap-2">
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-sweep" /> {x}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Alerts />
+        </div>
+      </Section>
+
+      {/* ------------------------------------------------------------ for whom */}
+      <Section kicker="Who it's for" title="Built for the people who get paged.">
+        <div className="grid gap-10 md:grid-cols-3">
+          {[
+            ["Engineering", "Know which call breaks before the vendor's date. The line, the replacement that's still live, and the patch.", "No 404s on a Friday."],
+            ["Security", "See the vulnerabilities attackers are using, ranked by whether your code reaches them, with CISA KEV and EPSS on every one.", "In 10 popular repos, 87% of vulnerable packages were never imported by the code."],
+            ["Engineering leadership", "One grade per repo, a feed of what changed this week, and vendor evidence behind every finding.", "Risk you can show, not a feeling."],
+          ].map(([who, what, line]) => (
+            <div key={who} className="border-t-2 border-ink pt-5">
+              <p className="wide text-[20px] font-semibold">{who}</p>
+              <p className="mt-3 text-[15.5px] leading-relaxed text-ink-2">{what}</p>
+              <p className="mt-4 text-[14px] font-medium text-ink">{line}</p>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* ------------------------------------------------------------ proof */}
+      <Section kicker="Proof" title="Measured on real repos, not promised." sub="We tested the engine on repos that actually had these bugs, and on healthy ones that didn't.">
+        <div className="grid gap-px overflow-hidden rounded-[20px] bg-line ring-1 ring-line sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ["16 of 21", "repos with an open issue about a rejected parameter: Driftwatch found the bug"],
+            ["1", "production finding across 8 healthy, popular LLM repos (and it was real)"],
+            ["87%", "of vulnerable packages moved to the bottom because the code never imports them"],
+            ["20 / 20", "parameter rules quote-verified against the vendor's own page"],
+          ].map(([n, l]) => (
+            <div key={n} className="bg-panel p-6">
+              <p className="display text-[2.3rem]">{n}</p>
+              <p className="mt-2 text-[14.5px] leading-relaxed text-ink-2">{l}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-12 text-[15px] font-semibold">It&apos;s already happening in repos you know</p>
+        <ul className="mt-4 divide-y divide-line overflow-hidden rounded-[20px] bg-panel ring-1 ring-line">
           {ISSUES.map(([repo, title, url]) => (
             <li key={url}>
               <a href={url} target="_blank" rel="noreferrer" className="group grid gap-1 px-5 py-4 transition-colors hover:bg-bg sm:grid-cols-[15rem_minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-6">
@@ -102,56 +187,17 @@ export default function Landing() {
         </ul>
       </Section>
 
-      {/* ------------------------------------------------------------ positioning */}
-      <Section id="fit" title="What your package manager can't see" sub="Keep Dependabot for version bumps. It watches packages; your LLM calls are strings in your code.">
-        <Coverage />
-      </Section>
-
-      {/* ------------------------------------------------------------ how */}
-      <Section id="how" title="Three steps. Under a minute.">
-        <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]">
-          <ol className="space-y-8">
-            <Step n={1} t="Paste a repo">
-              Any public GitHub repo. Code, config, Dockerfiles, CI workflows and lockfiles are read at one commit. Nothing is installed or run.
-            </Step>
-            <Step n={2} t="See what will break">
-              Every LLM call checked against each vendor&apos;s current rules, at its exact line, with the vendor&apos;s own words. Plus retired runtimes, CI
-              actions and the dependency vulnerabilities attackers actually exploit.
-            </Step>
-            <Step n={3} t="Ship the fix">
-              The agent reads your code, explains the impact, and writes a patch for your commit, with a replacement that is still live.
-            </Step>
-          </ol>
-          <TerminalReplay />
-        </div>
-      </Section>
-
-      {/* ------------------------------------------------------------ agent */}
-      <Section id="agent" title="Then ask the agent">
-        <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
-          <AgentReplay />
-          <div className="space-y-4 text-[16px] leading-relaxed text-ink-2">
-            <p className="text-xl font-medium tracking-tight text-ink">It doesn&apos;t guess. It opens your files.</p>
-            <p>
-              The agent searches your repo at the scanned commit, finds when the code runs and what calls it, quotes the vendor, and writes a patch that
-              applies cleanly. It checks the replacement isn&apos;t retired too.
-            </p>
-          </div>
-        </div>
+      {/* ------------------------------------------------------------ feed */}
+      <Section id="feed" kicker="Live" title="This week on the watch." sub="What changed in the world your code runs on. Updated hourly.">
+        <Feed />
       </Section>
 
       {/* ------------------------------------------------------------ FAQ */}
-      <Section id="faq" title="Questions">
-        <div className="divide-y divide-line rounded-[22px] bg-panel px-5 shadow-[0_0_0_1px_var(--color-line)] sm:px-7">
-          {[
-            ["Which calls does it understand?", "The OpenAI, Anthropic and Google Gemini SDKs, LangChain chat models and the Vercel AI SDK, in Python and TypeScript. It reads the model and every parameter each call sends."],
-            ["What if the model comes from config?", "If a call sends max_tokens to whatever model is configured, it's flagged as breaking the moment someone picks a reasoning model, which is how most of these bugs happen. Rules that hold for every model, like Anthropic's newest API version, apply regardless."],
-            ["How do I know a finding is real?", "Every rule links to the vendor's own page and quotes it. Rules are re-read daily and only used when the quote is still on the page."],
-            ["Does it run my code?", "No. It reads a snapshot of the repo and deletes it after the scan."],
-            ["Private repos? Pricing?", "Public GitHub repos today, free while in beta. Private repos arrive with the GitHub App."],
-          ].map(([q, a]) => (
+      <Section id="faq" kicker="Questions" title="The short answers.">
+        <div className="divide-y divide-line border-y border-line">
+          {FAQ.map(([q, a]) => (
             <details key={q} className="group py-5">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[16px] font-medium">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[17px] font-medium">
                 {q}
                 <span className="text-xl leading-none text-ink-3 transition-transform duration-300 group-open:rotate-45">+</span>
               </summary>
@@ -163,11 +209,31 @@ export default function Landing() {
 
       {/* ------------------------------------------------------------ CTA */}
       <section className="mx-auto mt-32 max-w-6xl px-3 sm:px-6">
-        <div className="rounded-[28px] bg-stage px-6 py-16 text-white sm:px-14 sm:py-24">
-          <h2 className="display max-w-3xl text-[2.6rem] sm:text-[4rem]">Change models on your schedule, not your vendor&apos;s.</h2>
-          <p className="mt-5 max-w-xl text-[17px] text-[#b5b9c0]">Paste a repo. You&apos;ll know which calls break before your users do.</p>
-          <div className="mt-10 max-w-xl">
-            <RepoInput showExamples={false} />
+        <div className="relative overflow-hidden rounded-[24px] bg-stage px-6 py-16 text-white sm:px-14 sm:py-20">
+          <div className="grain-dark absolute inset-0" />
+          <div className="relative grid gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+            <div className="min-w-0">
+              <h2 className="display max-w-xl text-[2.6rem] text-balance sm:text-[3.8rem]">Your first risk report, on us.</h2>
+              <p className="mt-5 max-w-md text-[17px] text-[#c9d2e0]">Most teams are surprised by what&apos;s in theirs. Paste a repo and see in about a minute.</p>
+              <div className="mt-9 max-w-xl">
+                <RepoInput dark showExamples={false} />
+              </div>
+            </div>
+            <ol className="space-y-6 self-end">
+              {[
+                ["Minute 1", "A ranked list of what will break and what can be exploited, each with evidence."],
+                ["Day 1", "Monitoring on. Mender patches the top three."],
+                ["Every day after", "Marshal re-checks within the hour of new exploits and retirements. You hear only what's new."],
+              ].map(([t, d], i) => (
+                <li key={t} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-4">
+                  <span className={cx("mt-1.5 h-3 w-3 rounded-full ring-4", i === 0 ? "bg-signal ring-signal/20" : "bg-sweep ring-sweep/20")} />
+                  <span>
+                    <span className="block font-semibold">{t}</span>
+                    <span className="mt-1 block text-[15px] leading-relaxed text-[#c9d2e0]">{d}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </section>
@@ -175,75 +241,46 @@ export default function Landing() {
   );
 }
 
-function Section({ id, title, sub, children }: { id?: string; title: string; sub?: string; children: React.ReactNode }) {
+function Section({ id, kicker, title, sub, children }: { id?: string; kicker: string; title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="mx-auto mt-32 max-w-6xl scroll-mt-28 px-4 sm:px-6">
-      <h2 className="display max-w-3xl text-[2.5rem] text-balance sm:text-[3.6rem]">{title}</h2>
+    <section id={id} className="mx-auto mt-32 max-w-6xl scroll-mt-24 px-4 sm:px-6">
+      <p className="flex items-center gap-2 text-[14px] font-medium text-ink-2">
+        <span className="h-px w-8 bg-ink-3" /> {kicker}
+      </p>
+      <h2 className="display mt-4 max-w-3xl text-[2.5rem] text-balance sm:text-[3.6rem]">{title}</h2>
       {sub && <p className="mt-4 max-w-2xl text-[17px] leading-relaxed text-ink-2">{sub}</p>}
       <div className="mt-12">{children}</div>
     </section>
   );
 }
 
-function Modes() {
-  const { ref, seen } = useInView<HTMLDivElement>(0.25);
+function Moments() {
+  const { ref, seen } = useInView<HTMLDivElement>(0.15);
   return (
-    <div ref={ref} className="grid gap-px overflow-hidden rounded-[22px] bg-line shadow-[0_0_0_1px_var(--color-line)] md:grid-cols-3">
-      {MODES.map((m, i) => (
-        <div
-          key={m.name}
-          className={cx("flex flex-col bg-panel p-7 transition-all duration-700", seen ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0")}
-          style={{ transitionDelay: `${i * 120}ms`, transitionTimingFunction: "var(--ease-out)" }}
+    <div ref={ref} className="divide-y divide-line border-y border-line">
+      {MOMENTS.map((m, i) => (
+        <article
+          key={m.line}
+          className={cx("grid gap-4 py-8 transition-all duration-700 md:grid-cols-[13rem_minmax(0,1fr)_minmax(0,1fr)] md:gap-10", seen ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0")}
+          style={{ transitionDelay: `${i * 140}ms`, transitionTimingFunction: "var(--ease-out)" }}
         >
-          <p className={cx("flex items-center gap-2 text-sm font-semibold", m.tone)}>
-            <span className={cx("h-2 w-2 rounded-full", m.dot)} /> {m.name}
+          <p className="flex items-center gap-2 text-[13.5px] text-ink-3">
+            <span className={cx("h-2 w-2 shrink-0 rounded-full", m.kind === "break" ? "bg-signal" : "bg-breach")} />
+            <span>
+              <span className={cx("block font-semibold", m.kind === "break" ? "text-orange" : "text-red")}>{m.kind === "break" ? "Breaks" : "Exploited"}</span>
+              {m.when}
+            </span>
           </p>
-          <p className="mt-4 text-[19px] leading-snug font-medium tracking-tight">{m.what}</p>
-          <p className="mt-4 flex-1 leading-relaxed text-ink-2">{m.story}</p>
-          <a href={m.src[1]} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-0.5 text-[13px] text-ink-3 hover:text-ink">
-            {m.src[0]} <ArrowUpRight className="h-3 w-3" />
-          </a>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Coverage() {
-  const { ref, seen } = useInView<HTMLDivElement>(0.3);
-  const rows = [
-    { what: "Package versions in your lockfiles", who: "Dependabot, Snyk, Renovate", ours: false },
-    { what: "The model and parameters each LLM call sends", who: BRAND.name, ours: true },
-    { what: "Retired runtimes, CI actions, and vulnerabilities attackers exploit", who: `${BRAND.name}, ranked by real risk`, ours: true },
-  ];
-  return (
-    <div ref={ref} className="overflow-hidden rounded-[22px] bg-panel shadow-[0_0_0_1px_var(--color-line)]">
-      {rows.map((r, i) => (
-        <div key={r.what} className={cx("grid gap-3 px-6 py-6 sm:grid-cols-2 sm:items-center sm:gap-10 sm:px-8", i > 0 && "border-t border-line")}>
-          <p className="text-[17px] font-medium tracking-tight">{r.what}</p>
-          <div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-line-2">
-              <div
-                className={cx("h-1.5 rounded-full transition-[width] duration-1000", r.ours ? "bg-ink" : "bg-ink-3/50")}
-                style={{ width: seen ? "100%" : "0%", transitionDelay: `${i * 160}ms`, transitionTimingFunction: "var(--ease-out)" }}
-              />
-            </div>
-            <p className={cx("mt-2 text-[14px]", r.ours ? "font-semibold text-ink" : "text-ink-2")}>{r.who}</p>
+          <p className="wide text-[23px] leading-snug font-semibold tracking-tight">{m.line}</p>
+          <div className="text-[15px] leading-relaxed text-ink-2">
+            <p>{m.fact}</p>
+            <p className="mt-2 font-medium text-ink">{m.cost}</p>
+            <a href={m.src.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[12.5px] text-ink-3 hover:text-ink">
+              {m.src.label} <ArrowUpRight className="h-3 w-3" />
+            </a>
           </div>
-        </div>
+        </article>
       ))}
     </div>
-  );
-}
-
-function Step({ n, t, children }: { n: number; t: string; children: React.ReactNode }) {
-  return (
-    <li className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-4">
-      <span className="font-mono text-sm text-ink-3">0{n}</span>
-      <span>
-        <span className="block text-xl font-medium tracking-tight">{t}</span>
-        <span className="mt-1.5 block leading-relaxed text-ink-2">{children}</span>
-      </span>
-    </li>
   );
 }

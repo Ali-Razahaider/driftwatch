@@ -9,21 +9,28 @@ export function cx(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ");
 }
 
-export function Mark({ className, dark = false }: { className?: string; dark?: boolean }) {
+/** The watch: a dial, a sweep caught mid-turn, and one amber point drifting in from outside. */
+export function Mark({ className, dark = false, animated = false }: { className?: string; dark?: boolean; animated?: boolean }) {
+  const face = dark ? "#f3f4f0" : "#0f1724";
+  const hand = dark ? "#0f1724" : "#f3f4f0";
   return (
     <svg viewBox="0 0 32 32" className={cx("h-7 w-7", className)} aria-hidden>
-      <rect x="1" y="1" width="30" height="30" rx="8.5" fill={dark ? "#fdfdfc" : "#0c0d0f"} />
-      <path d="M12.2 10.2 7.4 16l4.8 5.8M19.8 10.2 24.6 16l-4.8 5.8" fill="none" stroke={dark ? "#0c0d0f" : "#fdfdfc"} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="16" cy="16" r="2.7" fill="#ffe14d" />
+      <circle cx="15" cy="17" r="13" fill={face} />
+      <g className={animated ? "sweep-rot" : undefined} style={{ transformOrigin: "15px 17px" }}>
+        <path d="M15 17 L15 4 A13 13 0 0 1 26.26 10.5 Z" fill="#6e8bff" opacity="0.55" />
+        <path d="M15 17 L26.26 10.5" stroke={hand} strokeWidth="1.9" strokeLinecap="round" />
+      </g>
+      <circle cx="15" cy="17" r="1.9" fill={hand} />
+      <circle cx="27.2" cy="5.2" r="3.4" fill="#f2a51a" stroke={dark ? "#0f1724" : "#f3f4f0"} strokeWidth="1.6" />
     </svg>
   );
 }
 
-export function Logo({ className, dark = false }: { className?: string; dark?: boolean }) {
+export function Logo({ className, dark = false, animated = false }: { className?: string; dark?: boolean; animated?: boolean }) {
   return (
     <span className={cx("inline-flex items-center gap-2", className)}>
-      <Mark dark={dark} />
-      <span className={cx("text-[18px] font-semibold tracking-[-0.04em]", dark ? "text-white" : "text-ink")}>{BRAND.wordmark}</span>
+      <Mark dark={dark} animated={animated} />
+      <span className={cx("wide text-[19px] font-semibold tracking-[-0.03em]", dark ? "text-white" : "text-ink")}>{BRAND.wordmark}</span>
     </span>
   );
 }
@@ -31,8 +38,8 @@ export function Logo({ className, dark = false }: { className?: string; dark?: b
 type ButtonProps = ComponentProps<"button"> & { variant?: "primary" | "fuse" | "secondary" | "ghost"; busy?: boolean; size?: "md" | "lg" };
 
 const BUTTON = {
-  primary: "bg-ink text-white hover:bg-[#25303b] disabled:bg-ink-3 shadow-[0_1px_0_rgba(255,255,255,.12)_inset,0_1px_2px_rgba(15,20,25,.2)]",
-  fuse: "bg-fuse text-white hover:bg-[#f04d12] disabled:bg-ink-3 shadow-[0_1px_0_rgba(255,255,255,.25)_inset,0_1px_2px_rgba(15,20,25,.15)]",
+  primary: "bg-ink text-white hover:bg-[#1d2738] disabled:bg-ink-3 shadow-[0_1px_0_rgba(255,255,255,.12)_inset,0_1px_2px_rgba(15,20,25,.2)]",
+  fuse: "bg-fuse text-white hover:bg-[#2446d8] disabled:bg-ink-3 shadow-[0_1px_0_rgba(255,255,255,.25)_inset,0_1px_2px_rgba(15,20,25,.15)]",
   secondary: "bg-panel text-ink ring-1 ring-line hover:ring-ink-3",
   ghost: "text-ink-2 hover:text-ink hover:bg-line-2",
 };
@@ -119,32 +126,38 @@ export function StateChip({ state, className }: { state: string; className?: str
 
 export function SiteHeader() {
   const path = usePathname();
+  const landing = path === "/";
   return (
-    <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 rounded-full bg-panel/85 pr-1.5 pl-4 shadow-[0_0_0_1px_var(--color-line),0_8px_24px_-12px_rgba(15,20,25,.18)] backdrop-blur-md sm:pl-5">
-        <Link href="/" aria-label="Defuse home">
+    <header className="sticky top-0 z-30 border-b border-line/70 bg-bg/80 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
+        <Link href="/" aria-label={`${BRAND.name} home`}>
           <Logo />
         </Link>
-        {path === "/" ? (
-          <nav className="flex items-center gap-1 text-sm">
-            {[
-              ["#how", "How it works"],
-              ["#agent", "Agent"],
-              ["#faq", "FAQ"],
-            ].map(([h, l]) => (
-              <a key={h} href={h} className="hidden rounded-full px-3 py-1.5 font-medium text-ink-2 hover:bg-line-2 hover:text-ink sm:inline">
-                {l}
-              </a>
-            ))}
-            <a href="#top" onClick={() => setTimeout(() => document.getElementById("repo")?.focus(), 400)} className="ml-1 rounded-full bg-ink px-4 py-2 font-semibold text-white hover:bg-[#25303b]">
-              Scan a repo
+        <nav className="flex items-center gap-1 text-[14px]">
+          {(landing
+            ? [
+                ["#problem", "Why"],
+                ["#watch", "The Watch"],
+                ["#how", "How it works"],
+                ["#feed", "Live feed"],
+              ]
+            : []
+          ).map(([h, l]) => (
+            <a key={h} href={h} className="hidden rounded-md px-3 py-1.5 font-medium text-ink-2 hover:text-ink md:inline">
+              {l}
             </a>
-          </nav>
-        ) : (
-          <Link href="/" className="rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-[#25303b]">
-            New scan
+          ))}
+          <Link href="/monitor" className={cx("rounded-md px-3 py-1.5 font-medium hover:text-ink", path === "/monitor" ? "text-ink" : "text-ink-2")}>
+            Monitor
           </Link>
-        )}
+          <a
+            href={landing ? "#start" : "/#start"}
+            onClick={() => landing && setTimeout(() => document.getElementById("repo")?.focus(), 450)}
+            className="ml-1 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 font-semibold text-white hover:bg-[#1d2738]"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-signal" /> Scan a repo
+          </a>
+        </nav>
       </div>
     </header>
   );
@@ -152,14 +165,35 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   return (
-    <footer className="mt-24 pb-10">
-      <p className="mx-auto max-w-6xl px-4 text-center text-[13px] text-ink-3 sm:px-6">
-        Defuse reads vendor notices with{" "}
-        <a className="text-ink-2 underline decoration-line underline-offset-2 hover:text-ink" href="https://www.olostep.com" target="_blank" rel="noreferrer">
-          Olostep
-        </a>{" "}
-        and checks dependencies against OSV.dev, CISA KEV and EPSS. Your code is read, never run.
-      </p>
+    <footer className="mt-28 border-t border-line">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-[1.4fr_1fr_1fr] sm:px-6">
+        <div>
+          <Logo />
+          <p className="mt-3 max-w-sm text-[14px] leading-relaxed text-ink-2">
+            {BRAND.tagline}. Vendor notices read with{" "}
+            <a className="underline decoration-line underline-offset-2 hover:text-ink" href="https://www.olostep.com" target="_blank" rel="noreferrer">
+              Olostep
+            </a>
+            ; vulnerabilities from OSV.dev, CISA KEV and EPSS. Your code is read, never run.
+          </p>
+        </div>
+        <div className="text-[14px]">
+          <p className="font-semibold">Product</p>
+          <ul className="mt-3 space-y-2 text-ink-2">
+            <li><a href="/#watch" className="hover:text-ink">The Watch</a></li>
+            <li><a href="/#how" className="hover:text-ink">How it works</a></li>
+            <li><Link href="/monitor" className="hover:text-ink">Monitor</Link></li>
+          </ul>
+        </div>
+        <div className="text-[14px]">
+          <p className="font-semibold">Sources</p>
+          <ul className="mt-3 space-y-2 text-ink-2">
+            <li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noreferrer" className="hover:text-ink">CISA KEV</a></li>
+            <li><a href="https://osv.dev" target="_blank" rel="noreferrer" className="hover:text-ink">OSV.dev</a></li>
+            <li><a href="/#feed" className="hover:text-ink">This week on the watch</a></li>
+          </ul>
+        </div>
+      </div>
     </footer>
   );
 }

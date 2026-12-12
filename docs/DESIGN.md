@@ -1,37 +1,97 @@
-# Design
+# Design — Driftwatch
 
-## Principle
+## Brief
 
-One claim, shown, not told. The landing page opens on a real-looking request with three annotations (retired, rejected, ignored). Everything after it is evidence.
+Driftwatch is continuous monitoring for engineering and security teams. A team of agents watches the vendors, models, runtimes and packages a team's repos depend on, and says which change will cause an outage or a breach, at the exact line, before it happens.
 
-## Tokens (`frontend/app/globals.css`)
+The visitor is a staff engineer, platform lead or AppSec engineer. They're skeptical, they skim, and they trust real data over adjectives. The landing page has one job: get them to paste a repo, and then to turn on monitoring.
 
-| Token | Value | Use |
+## What the references taught us (research, Dec 2026)
+
+| Reference | Borrowed idea (not copied) |
+|---|---|
+| Olostep | Three-beat "X in. Y out. Z in between." line for how it works; a looping input → output pipeline |
+| Genyios | The pain → "now picture…" turn; personified agents with names and roles |
+| Socket | A live threat feed on the homepage; an incident banner |
+| Aikido | A reachability graph as the visual of a finding; "Built for devs. Trusted by security." persona split |
+| Podqi | "Your first report, on us"; a Day 1 / Week 1 / Month 1 onboarding timeline |
+| Harvey (launch film) | Restraint: type revealed line by line, full-bleed real UI, slow push-ins, cuts locked to one music track |
+| Verta (now Cloudera AI) | Negative example: feature sprawl, thin proof |
+
+## Identity
+
+**Concept: the watch.** In shipping, a watch is the crew on duty while everyone else sleeps. Driftwatch is the crew on duty while the team ships. The signature visual is the **horizon**: a live timeline of real events, both newly exploited CVEs and models about to be retired, drifting toward a "today" line. It is built from the product's own data (`/api/signals`), so the hero is true on the day you visit it.
+
+| Token | Hex | Role |
 |---|---|---|
-| bg | #f6f6f3 | Page |
-| panel | #fdfdfc | Cards, inputs |
-| ink / ink-2 / ink-3 | #0c0d0f / #53575e / #8a8e95 | Text hierarchy |
-| line | #e3e3de | Rings and dividers |
-| stage | #0c0d0f | Code panels, final CTA |
-| fuse | #f04a12 | The one action colour (Scan repo) |
-| red / orange / violet / green | | Finding states only: rejected, ignored, retiring/conditional, fix |
+| paper | #F3F4F0 | Page (cool, slightly green grey; not cream) |
+| paper-2 | #E9EBE5 | Sunken areas |
+| ink | #0F1724 | Text, dark panels (navy-black, the night watch) |
+| ink-2 / ink-3 | #4A5361 / #8A92A0 | Secondary text |
+| line | #D9DCD4 | Rules |
+| signal | #F2A51A | "Will break" (amber: a lamp on the horizon) |
+| breach | #E5484D | "Can be exploited" |
+| safe | #0E8A74 | Fixed / healthy |
+| sweep | #6E8BFF | The watch itself (radar sweep, agent activity) |
 
-Type: Geist for UI and display (600, −0.045em tracking), Geist Mono for code and repo names.
+**Type**
+- Archivo, with its width axis: expanded 112–125 for display, normal width for UI. It reads as instrument or gauge lettering, not a generic geometric sans.
+- Geist Mono only for code, repo names and identifiers, which is real code. Never for decoration.
+- Scale: 13 / 15 / 17 / 21 / 28 / 40 / 64 / 96.
+- Display is set tight at −0.03em; body is 16–17px at 1.6.
 
-## States are colour-coded once, everywhere
+**Logo:** a watch-face circle. A sweep hand drawn as a 60° sector is caught mid-turn, and one amber point sits outside the ring (the thing drifting in). Wordmark: lowercase "driftwatch" in Archivo Expanded semibold.
 
-| State | Colour | Meaning |
+**Rules**
+- Colour means state, never decoration: amber breaks, red can be exploited, green is fixed, blue is the watch working.
+- One signature motion per view: the horizon in the hero, the live feed on the scan page. Everything else moves only in response to the user.
+- Real data everywhere a number appears. Every incident links to its source.
+- No numbered markers unless the content is a sequence (the three steps are one).
+
+## The Watch (agent stack)
+
+Eleven implementation agents are folded into six roles a visitor can hold in their head:
+
+| Agent | Role | Was |
 |---|---|---|
-| Rejected / Already broken / Exploited | red | Fails now |
-| Silently ignored / Response changed / Past support | orange | Works, but wrong |
-| Retiring / Breaks on model switch / SDK upgrade | violet | Will fail on a known trigger |
-| Fix side of the request diff | green | What to send instead |
+| **Herald** | Reads every vendor's retirement pages, migration guides and changelogs daily through Olostep; keeps only rules whose quote is still on the page | Librarian |
+| **Scout** | Reads the repo at one commit and maps every LLM call, model, runtime, CI action and package | Fetcher + Inventory |
+| **Warden** | Checks each call and runtime against Herald's rules: retired, rejected, silently ignored | Breaks + Contracts |
+| **Tracer** | Matches packages to advisories (OSV, CISA KEV, EPSS), reads each advisory to find the vulnerable function, and traces whether your code calls it | Advisories + Analyst + Reach |
+| **Marshal** | Ranks everything by what breaks first and what is exploitable, writes the verdict, re-checks monitored repos within the hour of new signals, alerts only on what's new | Verdict + notifications + signals |
+| **Mender** | Answers questions with your code open, and writes a patch whose replacement is still live | Copilot + Fixer |
 
-## Pages
+## Landing flow (a guided story)
 
-1. **Landing**: hero claim → request inspector → three ways a call breaks (sourced) → real issues → what Dependabot can't see → three steps with a real scan replay → agent → FAQ → CTA.
-2. **Scan**: live agent feed while running, then summary (grade, headline, counts) + inbox (Fix first / Lower priority) + detail (why it matters, request diff, code, vendor quote, fix, agent).
+1. **Live bar:** the newest real signal ("CISA added … to its exploited list on 11 Dec").
+2. **Hero:** "The ground moves under your code every day." Subhead with what Driftwatch does. Repo input. Below it, the **horizon**: the live timeline of this week's exploited CVEs and upcoming retirements.
+3. **Pain:** four moments a team recognises, each a short first-person line with a sourced incident and its cost.
+4. **The turn:** "Now picture a watch that never sleeps." Meet the six agents, each with an SVG glyph, a role and a line of what they did on a real scan.
+5. **How it works:** "Repo in. Risk out. Watching in between." Three steps (scan → monitor → fix) with the pipeline animated as signals flowing through agents.
+6. **Two kinds of risk:**
+   - *Will break*: the request inspector (retired, rejected, ignored).
+   - *Can be exploited*: a reachability path (package → vulnerable function → your call site → KEV).
+7. **Alerts where you work:** tabs showing the real Slack, Google Chat and webhook payloads.
+8. **For whom:** engineering, security and leadership each get the outcome they care about.
+9. **Proof:** measured recall and precision, the noise cut on vulnerabilities, and real GitHub issues in repos people know.
+10. **This week on the watch:** the full live feed.
+11. **FAQ.**
+12. **CTA:** "Your first risk report, on us." Day 1 / Week 1 / Month 1.
 
-## Motion
+## Repo input
 
-One orchestrated moment per view: the inspector annotations appear in sequence; the scan feed streams. Everything else is response to input. `prefers-reduced-motion` shows the final state.
+It should feel like starting a watch, not filling a form:
+- Accepts `owner/repo`, full GitHub URLs, or `git@` URLs, and normalises them as you type, with a live "✓ github.com/owner/repo" confirmation.
+- Shows what will happen ("Scout reads the default branch · nothing runs").
+- Has a keyboard hint (⏎).
+- Example repos show their avatars.
+
+## Scan page
+
+- **Live:** the six agents as a row of stations. The active one pulses, and each streams its own log lines. A progress line runs across them.
+- **Done:** a verdict header; two lanes ("Will break" / "Can be exploited") instead of one mixed list; the detail pane with the request diff or reachability path; Mender docked; and a **Monitor this repo** call to action (Slack, Google Chat or webhook).
+
+## Monitor page (`/monitor`)
+
+- The team's watched repos, each with grade, open risks and last alert.
+- The signals feed: what changed in the world and which repos it touched.

@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" font-family="Archivo, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#4a5361"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#6e8bff"/></marker>
+    <style>
+      .t{font-size:20px;font-weight:650;fill:#0f1724}
+      .s{font-size:14.5px;fill:#4a5361}
+      .m{font-family:'Geist Mono',Menlo,monospace;font-size:13px;fill:#8a92a0}
+      .w{font-size:20px;font-weight:650;fill:#fff}
+      .ws{font-size:14.5px;fill:#c9d2e0}
+      .box{fill:#fbfbf8;stroke:#d9dcd4;stroke-width:1.5}
+      .dark{fill:#0b1220;stroke:#24324a;stroke-width:1.5}
+      .agent{fill:#121b2c;stroke:#2a3850;stroke-width:1.5}
+      .ln{stroke:#4a5361;stroke-width:1.6;fill:none}
+      .lb{stroke:#6e8bff;stroke-width:1.8;fill:none}
+      .h{font-size:15px;font-weight:650;fill:#8a92a0;letter-spacing:.02em}
+    </style>
+  </defs>
+  <rect width="1600" height="1000" fill="#f3f4f0"/>
+  <text x="48" y="58" font-size="30" font-weight="700" fill="#0f1724">Driftwatch: architecture and flow</text>
+  <text x="48" y="86" class="s">Docker Compose stack. One Caddy entry point; FastAPI + Celery workers; Postgres for truth, Redis for queues, pub/sub and caches.</text>
+
+  <!-- outside world -->
+  <text x="48" y="140" class="h">OUTSIDE WORLD</text>
+  <rect x="48" y="152" width="300" height="86" rx="14" class="box"/>
+  <text x="68" y="186" class="t">Vendor notices</text>
+  <text x="68" y="210" class="s">OpenAI · Anthropic · Google · AWS</text>
+  <text x="68" y="228" class="s">GitHub · Mistral · Cohere · Groq</text>
+  <rect x="48" y="254" width="300" height="70" rx="14" class="box"/>
+  <text x="68" y="286" class="t">Threat intel</text>
+  <text x="68" y="308" class="s">CISA KEV · OSV.dev · FIRST EPSS</text>
+  <rect x="48" y="340" width="300" height="70" rx="14" class="box"/>
+  <text x="68" y="372" class="t">GitHub</text>
+  <text x="68" y="394" class="s">repo snapshot at one commit</text>
+  <rect x="48" y="426" width="300" height="70" rx="14" class="box"/>
+  <text x="68" y="458" class="t">Olostep</text>
+  <text x="68" y="480" class="s">scrapes · batches · search · answers</text>
+
+  <!-- the watch -->
+  <rect x="420" y="120" width="760" height="560" rx="24" class="dark"/>
+  <text x="450" y="160" font-size="22" font-weight="700" fill="#fff">The Watch</text>
+  <text x="590" y="160" class="ws">six agents on Celery workers</text>
+
+  <rect x="450" y="186" width="330" height="96" rx="14" class="agent"/>
+  <text x="472" y="220" class="w">Herald</text><text x="560" y="220" class="m">worker-web · worker-llm</text>
+  <text x="472" y="246" class="ws">reads vendor pages daily via Olostep</text>
+  <text x="472" y="266" class="ws">keeps rules only with a verified quote</text>
+
+  <rect x="820" y="186" width="330" height="96" rx="14" class="agent"/>
+  <text x="842" y="220" class="w">Scout</text><text x="912" y="220" class="m">worker-scan</text>
+  <text x="842" y="246" class="ws">snapshot + inventory: LLM calls,</text>
+  <text x="842" y="266" class="ws">models, runtimes, CI actions, lockfiles</text>
+
+  <rect x="450" y="306" width="330" height="96" rx="14" class="agent"/>
+  <text x="472" y="340" class="w">Warden</text><text x="560" y="340" class="m">worker-scan</text>
+  <text x="472" y="366" class="ws">retired · rejected · silently ignored</text>
+  <text x="472" y="386" class="ws">· end of life (contracts + retirements)</text>
+
+  <rect x="820" y="306" width="330" height="96" rx="14" class="agent"/>
+  <text x="842" y="340" class="w">Tracer</text><text x="912" y="340" class="m">worker-scan · llm</text>
+  <text x="842" y="366" class="ws">advisories → vulnerable function →</text>
+  <text x="842" y="386" class="ws">does your code reach it? (KEV, EPSS)</text>
+
+  <rect x="450" y="426" width="330" height="96" rx="14" class="agent"/>
+  <text x="472" y="460" class="w">Marshal</text><text x="574" y="460" class="m">worker-scan · beat</text>
+  <text x="472" y="486" class="ws">ranks, grades, writes the verdict;</text>
+  <text x="472" y="506" class="ws">hourly signals → re-check → alert new</text>
+
+  <rect x="820" y="426" width="330" height="96" rx="14" class="agent"/>
+  <text x="842" y="460" class="w">Mender</text><text x="938" y="460" class="m">api (SSE)</text>
+  <text x="842" y="486" class="ws">chat with tools over your repo + web;</text>
+  <text x="842" y="506" class="ws">verified patches with live replacements</text>
+
+  <rect x="450" y="548" width="700" height="108" rx="14" fill="#152036" stroke="#2a3850"/>
+  <text x="472" y="580" class="w">Scan pipeline (one Celery task, ~30–90 s)</text>
+  <text x="472" y="610" class="ws">Scout → Warden → Tracer → Marshal   ·   every step emits events to Redis pub/sub</text>
+  <text x="472" y="634" class="ws">and Postgres (replayable SSE)   ·   queues: scan (interactive) · scan_bulk (watch, report)</text>
+
+  <!-- arrows from outside -->
+  <path d="M348 195 H420" class="ln" marker-end="url(#a)"/>
+  <path d="M348 289 H420" class="ln" marker-end="url(#a)"/>
+  <path d="M348 375 H420" class="ln" marker-end="url(#a)"/>
+  <path d="M348 461 H420" class="ln" marker-end="url(#a)"/>
+
+  <!-- data stores -->
+  <text x="1230" y="140" class="h">STATE</text>
+  <rect x="1230" y="152" width="320" height="150" rx="14" class="box"/>
+  <text x="1252" y="186" class="t">Postgres 16</text>
+  <text x="1252" y="212" class="s">sources · deprecations · contract_rules</text>
+  <text x="1252" y="234" class="s">repos → scans → findings · scan_events</text>
+  <text x="1252" y="256" class="s">advisories (OSV + analysis cache)</text>
+  <text x="1252" y="278" class="s">watches · conversations · api_usage</text>
+  <rect x="1230" y="318" width="320" height="130" rx="14" class="box"/>
+  <text x="1252" y="352" class="t">Redis 7</text>
+  <text x="1252" y="378" class="s">Celery broker · pub/sub for live scans</text>
+  <text x="1252" y="400" class="s">signals feed · alert history · KEV/EPSS</text>
+  <text x="1252" y="422" class="s">rate limits · Olostep credit cap</text>
+  <path d="M1180 260 H1230" class="ln" marker-end="url(#a)"/>
+  <path d="M1180 380 H1230" class="ln" marker-end="url(#a)"/>
+
+  <!-- edge + clients -->
+  <text x="48" y="730" class="h">PEOPLE AND TOOLS</text>
+  <rect x="48" y="742" width="300" height="110" rx="14" class="box"/>
+  <text x="68" y="776" class="t">Engineers · security</text>
+  <text x="68" y="800" class="s">landing · live scan · report</text>
+  <text x="68" y="822" class="s">monitor · chat with Mender</text>
+  <rect x="420" y="742" width="360" height="110" rx="14" class="box"/>
+  <text x="442" y="776" class="t">Caddy :8090</text>
+  <text x="442" y="800" class="s">/api/* → api (FastAPI, 4 workers)</text>
+  <text x="442" y="822" class="s">/* → web (Next.js 16) · SSE unbuffered</text>
+  <rect x="820" y="742" width="330" height="110" rx="14" class="box"/>
+  <text x="842" y="776" class="t">Alerts</text>
+  <text x="842" y="800" class="s">Slack · Google Chat · in-app</text>
+  <text x="842" y="822" class="s">HMAC-signed webhooks · README badge</text>
+  <rect x="1230" y="742" width="320" height="110" rx="14" class="box"/>
+  <text x="1252" y="776" class="t">Beat schedule</text>
+  <text x="1252" y="800" class="s">hourly: signals (KEV + vendor changes)</text>
+  <text x="1252" y="822" class="s">daily: Herald refresh · watch re-scans</text>
+  <path d="M348 797 H420" class="ln" marker-end="url(#a)"/>
+  <path d="M600 742 V680" class="ln" marker-end="url(#a)"/>
+  <path d="M985 680 V742" class="lb" marker-end="url(#b)"/>
+  <path d="M1390 742 V680 H1180" class="ln" marker-end="url(#a)"/>
+
+  <!-- legend: the monitoring loop -->
+  <rect x="48" y="890" width="1502" height="76" rx="14" fill="#0f1724"/>
+  <text x="72" y="922" font-size="17" font-weight="700" fill="#f2a51a">Monitoring loop</text>
+  <text x="72" y="948" class="ws">CISA adds a CVE or a vendor moves a shutdown date → Marshal records a signal (hourly) → every monitored repo is re-scanned → findings are diffed by fingerprint → only new findings are alerted.</text>
+</svg>

@@ -1,46 +1,56 @@
-# Defuse
+# Driftwatch
 
-**Your LLM calls are dependencies. Nothing checks them.**
+**The ground moves under your code every day. Driftwatch watches it.**
 
-Vendors retire models and change what each model accepts every few months. Your code finds out in production. Defuse reads every call to OpenAI, Anthropic and Gemini in a GitHub repo and flags three kinds of break, at the exact line, with the vendor's own words and the fix:
+Continuous monitoring for engineering and security teams. Six agents watch everything your repos depend on, and tell you which change will cause an outage or a breach, at the exact line, before it happens:
 
-- **Rejected.** A newer model refuses a parameter your code sends (`max_tokens` on GPT-5 and o-series, `temperature` on Claude Opus 5.5). Every request returns 400.
-- **Silently ignored.** The request succeeds but the setting does nothing (`temperature` on Gemini 3.6+). No error.
-- **Retired.** The model is shut down or rerouted. Every request returns 404, or a different model answers.
+- **What will break.** LLM models retired or silently rerouted. Parameters a newer model rejects (400) or silently ignores. Runtimes and CI actions past end of life. Each finding comes with the vendor's own words.
+- **What can be exploited.** Dependency vulnerabilities on CISA's exploited-in-the-wild list, or ones your code actually reaches. The rest is ranked low.
 
-It also flags retired runtimes and CI actions, and only the dependency vulnerabilities that matter (exploited in the wild, or called by your code). An agent reads your repo at the scanned commit to explain each finding and write the patch.
+Monitor a repo and the Watch re-checks it daily, and within the hour when CISA adds a vulnerability or a vendor announces a retirement. You hear only about what's new (in-app, Slack, Google Chat, or a signed webhook).
 
-Built for the Olostep hackathon. Every vendor page, changelog and advisory Defuse reads comes through Olostep.
+**Frontend:** http://localhost:8090 · **Launch film:** `demo-video/driftwatch-launch.mp4` · **Architecture:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
----
+Built for the Olostep hackathon. Every vendor page and changelog Driftwatch reads comes through Olostep.
+
+## The Watch
+
+| Agent | Job |
+|---|---|
+| **Herald** | Reads vendor notices daily through Olostep and keeps rules only while the vendor's quote is on the page |
+| **Scout** | Maps every LLM call, model, runtime, CI action and package at one commit |
+| **Warden** | Catches what will break: retired, rejected, silently ignored, end of life |
+| **Tracer** | Finds what can be exploited: KEV, EPSS, the vulnerable function, and whether your code reaches it |
+| **Marshal** | Ranks and grades. Hourly signals re-check monitored repos; it alerts only on what's new |
+| **Mender** | Explains each finding with your code open, and writes a verified patch |
 
 ## Why this matters
 
-| Evidence (GitHub issues) | 2025 | 2026 |
-|---|---:|---:|
-| `max_tokens` rejected, use `max_completion_tokens` | 367 | 813 |
-| Anthropic `not_found_error` for a Claude model | 75 | 739 |
-| OpenAI "model has been deprecated" | 176 | 558 |
-| temperature not supported for model | 251 | 326 |
+| | |
+|---|---|
+| Breaches that start with an exploited vulnerability | **31%** (Verizon DBIR 2026) |
+| Vulnerabilities exploited on or before the day they were published (2025) | **29%** (VulnCheck) |
+| Average cost of a breach in the US | **$10.22M** (IBM 2025) |
+| GitHub issues in 2026 with Anthropic `not_found_error` / `max_tokens` rejected | **739 / 813** (2025: 75 / 367) |
 
-Does it catch the real thing? Of 21 in-scope repos with an open issue about exactly these errors, Defuse finds the problem in 16 (76%). On 8 popular, healthy LLM repos it raises one production finding. Method and misses: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
+**Does it catch the real thing?**
+- **Recall:** of 21 in-scope repos with an open issue about exactly these errors, Driftwatch finds the problem in 16 (76%).
+- **False alarms:** on 8 popular, healthy LLM repos it raises one production finding, and that one is real.
+- **Noise:** across 10 popular repos, 87% of vulnerable packages are never imported by the code, so they're ranked low.
 
-Every contract rule quotes the vendor page it comes from (OpenAI reasoning models via Microsoft Learn, Anthropic migration guides and API versions, Gemini 3.6 notes). Rules are re-read through Olostep and dropped if the quote disappears.
+Method and misses are in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 
 ## Product
 
-Two pages, nothing else:
-
-| | |
+| Page | What it does |
 |---|---|
-| **Landing** (`/`) | The pitch: a request inspector showing the three failure modes, sourced incidents, real GitHub issues, a replay of a real scan and of the agent at work. |
-| **Scan** (`/scan/{id}`) | Live progress (eight agents, log) → report: grade, verdict, a "Fix first / Lower priority" inbox, and for each finding: why it matters, a request diff (what you send vs what the model accepts), the exact lines, vendor evidence, the fix, a verified patch, and an agent that reads your repo to explain it. |
+| **Landing** (`/`) | A guided story: the live horizon (this week's newly exploited CVEs and upcoming shutdowns, from the product's own feeds), sourced incidents, the Watch, how it works, both kinds of risk, alerts, proof, and the live feed. |
+| **Scan** (`/scan/{id}`) | Live: the agents as stations, each streaming its own work. Done: grade and verdict, then "Will break" and "Can be exploited" lanes, plus lower priority. Each finding shows why it matters, a request diff or reachability path, the lines, the vendor's words, the fix, a verified patch, and Mender. It also has **Keep watching this repo**. |
+| **Monitor** (`/monitor`) | Your watched repos with grade, last check and alerts, next to what changed in the world. |
 
-**The agent** has tools to search, read and list files in the scanned repo at the exact commit, read findings, write patches (the Fixer), look up the retirement dataset, check packages against OSV/CISA KEV/EPSS, and search or read the live web through Olostep. It explains what a finding is, why it matters, the evidence, and the fix, and it checks that any replacement it suggests isn't retired too.
+Also available: `/api/signals` (live feed), the retirement dataset API, an RSS change feed, README badges, `/api/v1` with API keys, and `/api/docs`.
 
-**Under the hood (kept for launch, not exposed in the UI):** retirement dataset API, change feed + RSS, State of the stack report, watches with Slack/Google Chat/signed webhooks, API keys and `/api/v1`, status endpoint. See `/api/docs`.
-
-Positioning and messaging: [docs/POSITIONING.md](docs/POSITIONING.md).
+Positioning and messaging: [docs/POSITIONING.md](docs/POSITIONING.md). Design: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## How Olostep is used
 
@@ -63,7 +73,7 @@ Caddy :8090 ─┬─ /api/* → FastAPI (4 workers): scans, reports (SSE), data
              └─ /*     → Next.js 16 (React 19, Tailwind 4)
 
 Celery workers (Redis broker)
-  worker-scan  queue scan   Fetcher → Inventory → Breaks → Contracts → Advisories → Analyst → Reach → Verdict
+  worker-scan  queue scan   Scout → Warden → Tracer → Marshal
   worker-web   queue web    Olostep scrapes/batches, watch deliveries
   worker-llm   queue llm    Librarian (vendor page → verified rows)
   beat                      daily dataset batch refresh, daily watches, housekeeping

@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "Defuse scan report";
+export const alt = "Driftwatch scan report";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -26,7 +26,7 @@ export default async function Og({ params }: { params: Promise<{ id: string }> }
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: "#15181d", padding: 64, fontFamily: "sans-serif" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ display: "flex", fontSize: 30, color: "#8b93a1" }}>Defuse scan</div>
+          <div style={{ display: "flex", fontSize: 30, color: "#8b93a1" }}>Driftwatch report</div>
           {grade && (
             <div style={{ display: "flex", width: 110, height: 110, borderRadius: 18, background: GRADE[grade] || "#465262", color: "white", fontSize: 76, fontWeight: 700, alignItems: "center", justifyContent: "center" }}>
               {grade}

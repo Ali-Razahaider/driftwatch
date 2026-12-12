@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cx } from "../ui";
-import { reducedMotion } from "./useInView";
+import { reducedMotion, useInView } from "./useInView";
 
 type Note = { tone: "violet" | "red" | "amber"; state: string; text: string };
 
@@ -47,20 +47,22 @@ function S({ children }: { children: React.ReactNode }) {
   return <span className="text-[#b7e3a1]">{children}</span>;
 }
 
-export function RequestInspector() {
+export function RequestInspector({ stacked = false }: { stacked?: boolean }) {
   const marked = LINES.map((l, i) => (l.mark ? i : -1)).filter((i) => i >= 0);
   const [step, setStep] = useState(0);
+  const { ref, seen } = useInView<HTMLDivElement>(0.4);
   useEffect(() => {
+    if (!seen) return;
     if (reducedMotion()) {
       setStep(marked.length + 1);
       return;
     }
     const t = [700, 1500, 2300, 3100].map((ms, i) => setTimeout(() => setStep(i + 1), ms));
     return () => t.forEach(clearTimeout);
-  }, [marked.length]);
+  }, [marked.length, seen]);
 
   return (
-    <div className="overflow-hidden rounded-[26px] bg-stage p-1.5 shadow-[0_50px_100px_-50px_rgba(12,13,15,.75)] ring-1 ring-black/5">
+    <div ref={ref} className="overflow-hidden rounded-[26px] bg-stage p-1.5 shadow-[0_50px_100px_-50px_rgba(12,13,15,.75)] ring-1 ring-black/5">
       <div className="rounded-[21px] bg-stage-2 ring-1 ring-stage-line">
         <div className="flex items-center justify-between border-b border-stage-line px-5 py-3">
           <span className="font-mono text-[12px] text-[#80848c]">app/llm.py</span>
@@ -74,7 +76,7 @@ export function RequestInspector() {
             const n = marked.indexOf(i);
             const on = n >= 0 && step > n;
             return (
-              <div key={i} className="grid grid-cols-[2.75rem_minmax(0,1fr)] md:grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,19rem)]">
+              <div key={i} className={cx("grid grid-cols-[2.75rem_minmax(0,1fr)]", !stacked && "md:grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,19rem)]")}>
                 <span className="pr-3 text-right text-[#4b4f56] select-none">{i + 1}</span>
                 <span className="overflow-x-auto pr-4 whitespace-pre text-[#c9ccd1]">
                   {l.code}
@@ -88,7 +90,8 @@ export function RequestInspector() {
                 {l.mark ? (
                   <span
                     className={cx(
-                      "col-start-2 mx-2 mb-1 flex items-center gap-2 self-center rounded-lg border px-2.5 py-1 font-sans text-[12px] leading-snug transition-all duration-700 md:col-start-auto md:mx-0 md:mr-4 md:mb-0",
+                      "col-start-2 mx-2 mb-1 flex items-center gap-2 self-center rounded-lg border px-2.5 py-1 font-sans text-[12px] leading-snug transition-all duration-700",
+                      !stacked && "md:col-start-auto md:mx-0 md:mr-4 md:mb-0",
                       TONE[l.mark.note.tone],
                       on ? "translate-x-0 opacity-100" : "translate-x-2 opacity-0",
                     )}
@@ -100,7 +103,7 @@ export function RequestInspector() {
                     </span>
                   </span>
                 ) : (
-                  <span className="hidden md:block" />
+                  <span className={cx("hidden", !stacked && "md:block")} />
                 )}
               </div>
             );

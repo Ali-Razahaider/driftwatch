@@ -1,3 +1,38 @@
+# Positioning — Driftwatch (v3)
+
+**One line:** The ground moves under your code every day. Driftwatch watches it.
+
+**Category:** continuous dependency-risk monitoring for engineering and security teams. It sits next to Dependabot, Snyk and Socket, not against them.
+
+**The problem, in the team's words:** "Nobody on the team is watching all of it." Vendors retire models and change what they accept every few months. Exploits now land the day a bug is published (29% of 2025 KEVs). Big teams split ownership, so the quiet changes fall between them.
+
+**Two kinds of risk, one ranked list:**
+- **Will break:** retired or rerouted models, rejected or silently ignored parameters, runtimes and CI actions past end of life.
+- **Can be exploited:** CISA KEV entries and vulnerabilities your code reaches.
+
+**Why us:**
+- No major security platform reads the model and parameters each LLM call sends.
+- Small open-source model-deprecation checkers exist, but none combines that with runtime and Actions end of life, KEV, and reachability.
+- Every finding carries the vendor's quote.
+- Re-checks happen within the hour of a new signal.
+
+**Who:**
+- Engineering ("no 404s on a Friday").
+- Security ("what attackers use, ranked by reach").
+- Engineering leadership ("risk you can show").
+
+**Proof we lead with:** 16/21 recall on repos that had the bug; 1 production finding on 8 healthy repos; 87% of vulnerable packages de-prioritised because the code never imports them; 20/20 rules quote-verified.
+
+**Sourced stakes:**
+- Equifax: 147M people, up to $425M (FTC).
+- ShadowRay: "almost a billion USD" of AI compute at risk (Oligo).
+- Verizon DBIR 2026: 31% of breaches start with exploitation.
+- IBM 2025: $10.22M average US breach.
+
+---
+
+## Earlier positioning (v2, kept for history)
+
 # Positioning (v2)
 
 Method: obviously-awesome (canvas), storybrand-messaging (SB7 + one-liner), made-to-stick (SUCCESs), influence-psychology (honest proof).

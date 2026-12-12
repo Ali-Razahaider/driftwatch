@@ -44,7 +44,7 @@ export function FixPanel({ findingId, identifier }: { findingId: number; identif
       </div>
     );
 
-  const file = `defuse-${identifier.replace(/[^\w.-]+/g, "-").slice(0, 40)}.patch`;
+  const file = `driftwatch-${identifier.replace(/[^\w.-]+/g, "-").slice(0, 40)}.patch`;
   return (
     <div className="mt-4 w-full basis-full overflow-hidden rounded-xl ring-1 ring-line">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-line-2/60 px-3 py-2">

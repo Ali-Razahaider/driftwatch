@@ -166,7 +166,7 @@ export const AgentPanel = forwardRef<AgentHandle, { scanId: string; intro: strin
           <span className="h-2 w-2 rounded-full bg-fuse" />
         </span>
         <div>
-          <p className="text-sm font-semibold leading-tight">Defuse agent</p>
+          <p className="text-sm font-semibold leading-tight">Mender</p>
           <p className="text-[12px] text-ink-3">Explains findings and writes fixes</p>
         </div>
       </div>
@@ -201,7 +201,7 @@ export const AgentPanel = forwardRef<AgentHandle, { scanId: string; intro: strin
         className="flex items-end gap-2 border-t border-line p-3"
       >
         <label htmlFor="agent-input" className="sr-only">
-          Ask the agent
+          Ask Mender
         </label>
         <textarea
           id="agent-input"

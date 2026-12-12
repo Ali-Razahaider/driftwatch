@@ -1,32 +1,27 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "Defuse: find the time bombs in your code";
+export const alt = "Driftwatch: know what breaks before it breaks";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-
-const ROWS = [
-  ["28 OCT 25", "CLAUDE-3-5-SONNET-20240620", "DEPARTED", "#ff6b5e"],
-  ["23 OCT 26", "GPT-3.5-TURBO", "DEPARTED", "#ff6b5e"],
-  ["01 DEC 26", "GEMINI-2.5-PRO", "REROUTED", "#ff6b5e"],
-  ["22 JAN 27", "CLAUDE-OPUS-4-5-20251101", "FINAL CALL", "#ff9b42"],
-];
 
 export default function Og() {
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#eef1f3", padding: 64, fontFamily: "sans-serif" }}>
-        <div style={{ display: "flex", fontSize: 30, fontWeight: 700, color: "#121821" }}>Defuse</div>
-        <div style={{ display: "flex", fontSize: 72, fontWeight: 700, color: "#121821", letterSpacing: -2, marginTop: 24, lineHeight: 1.05 }}>
-          Find the time bombs in your code.
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: "#0b1220", padding: 72, fontFamily: "sans-serif", color: "#f3f4f0" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <svg width="48" height="48" viewBox="0 0 32 32">
+            <circle cx="15" cy="17" r="13" fill="#f3f4f0" />
+            <path d="M15 17 L15 4 A13 13 0 0 1 26.26 10.5 Z" fill="#6e8bff" opacity="0.6" />
+            <path d="M15 17 L26.26 10.5" stroke="#0b1220" strokeWidth="1.9" strokeLinecap="round" />
+            <circle cx="27.2" cy="5.2" r="3.4" fill="#f2a51a" stroke="#0b1220" strokeWidth="1.6" />
+          </svg>
+          <div style={{ display: "flex", fontSize: 36, fontWeight: 700 }}>driftwatch</div>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", marginTop: 40, background: "#15181d", borderRadius: 18, padding: "26px 32px", gap: 12 }}>
-          {ROWS.map(([d, id, st, c]) => (
-            <div key={id} style={{ display: "flex", fontSize: 28, fontWeight: 600, letterSpacing: 2 }}>
-              <span style={{ width: 200, color: "#f5b83d" }}>{d}</span>
-              <span style={{ flex: 1, color: "#f5b83d" }}>{id}</span>
-              <span style={{ color: c }}>{st}</span>
-            </div>
-          ))}
+        <div style={{ display: "flex", fontSize: 84, fontWeight: 700, letterSpacing: -3, lineHeight: 1.02 }}>The ground moves under your code every day.</div>
+        <div style={{ display: "flex", gap: 40, fontSize: 28, color: "#c9d2e0" }}>
+          <span style={{ display: "flex", color: "#f2a51a" }}>● What will break</span>
+          <span style={{ display: "flex", color: "#ff8b8e" }}>● What can be exploited</span>
+          <span style={{ display: "flex" }}>Watched by six agents</span>
         </div>
       </div>
     ),

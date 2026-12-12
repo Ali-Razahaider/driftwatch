@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Archivo, Geist_Mono } from "next/font/google";
 import { BRAND } from "@/lib/brand";
 import { SiteFooter, SiteHeader } from "@/components/ui";
 import "./globals.css";
 
-const ui = Geist({ subsets: ["latin"], variable: "--font-ui", display: "swap" });
+const ui = Archivo({ subsets: ["latin"], variable: "--font-ui", display: "swap", axes: ["wdth"] });
 const code = Geist_Mono({ subsets: ["latin"], variable: "--font-code", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:8090"),
-  title: { default: `${BRAND.name} — your LLM calls are dependencies. Nothing checks them.`, template: `%s · ${BRAND.name}` },
-  description: `${BRAND.name} reads every call to OpenAI, Anthropic and Gemini in your repo and tells you which will be rejected, which settings are silently ignored, and which models are being retired, with the vendor's words and the fix.`,
+  title: { default: `${BRAND.name}: know what breaks before it breaks`, template: `%s · ${BRAND.name}` },
+  description: `${BRAND.name} is a team of agents that watches the models, runtimes and packages your repos depend on, and tells engineering and security which change will cause an outage or a breach, at the exact line, before it happens.`,
   openGraph: { type: "website", siteName: BRAND.name },
   twitter: { card: "summary_large_image" },
 };

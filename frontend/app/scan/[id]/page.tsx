@@ -7,6 +7,7 @@ import { useScanEvents } from "@/components/AgentFeed";
 import { FindingDetail, FindingList } from "@/components/scan/Findings";
 import { LiveScan } from "@/components/scan/LiveScan";
 import { Summary } from "@/components/scan/Summary";
+import { MonitorPanel } from "@/components/MonitorPanel";
 import { Button, Notice, Spinner } from "@/components/ui";
 import { api, type Finding, type Scan } from "@/lib/api";
 
@@ -28,7 +29,7 @@ export default function ScanPage() {
   }, [scan?.status, load]);
   const events = useScanEvents(id, live, load);
   useEffect(() => {
-    if (scan?.repo) document.title = `${scan.repo.full_name} · Defuse`;
+    if (scan?.repo) document.title = `${scan.repo.full_name} · Driftwatch`;
   }, [scan?.repo]);
 
   if (error)
@@ -134,27 +135,32 @@ function Report({ scan }: { scan: Scan }) {
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-tint text-green">
             <Check className="h-6 w-6" />
           </span>
-          <h2 className="display mt-4 text-2xl font-semibold">Nothing to defuse</h2>
+          <h2 className="display mt-4 text-2xl">Nothing on the watch list</h2>
           <p className="mt-2 text-ink-2">
-            No retired APIs, runtimes past end of life, or vulnerable dependencies in {scan.stats.files?.toLocaleString()} files.
+            No retired models, rejected parameters, end-of-life runtimes or exploitable dependencies in {scan.stats.files?.toLocaleString()} files. Monitoring keeps it that way.
           </p>
+          <div className="mx-auto mt-6 max-w-md text-left">
+            <MonitorPanel repo={scan.repo.full_name} />
+          </div>
         </div>
       ) : (
         <div className="mt-8 grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-8">
           <aside className="lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
             <div className="space-y-6">
+              <MonitorPanel repo={scan.repo.full_name} compact />
               {urgent.length === 0 && (
                 <p className="flex items-center gap-2 rounded-2xl bg-green-tint px-4 py-3 text-sm font-medium text-green">
                   <Check className="h-4 w-4" /> Nothing urgent
                 </p>
               )}
-              <FindingList title="Fix first" items={urgent} selected={selected?.id} onSelect={select} />
+              <FindingList title="Will break" hint="Production code, on a vendor's schedule" tone="signal" items={urgent.filter((f) => f.category === "break")} selected={selected?.id} onSelect={select} />
+              <FindingList title="Can be exploited" hint="Exploited in the wild, or reached by your code" tone="breach" items={urgent.filter((f) => f.category !== "break")} selected={selected?.id} onSelect={select} />
               <p className="hidden px-3 text-[12px] text-ink-3 lg:block">
                 Tip: use <kbd className="rounded bg-line-2 px-1 font-mono">↑</kbd> <kbd className="rounded bg-line-2 px-1 font-mono">↓</kbd> to move between findings
               </p>
               <FindingList
                 title="Lower priority"
-                hint="In tests or model lists, or dependencies your code doesn't call"
+                hint="Tests, examples, model lists, and dependencies your code doesn't call"
                 items={later}
                 selected={selected?.id}
                 onSelect={select}

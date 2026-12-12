@@ -1,30 +1,36 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #f6f6f3;
-  --color-panel: #fdfdfc;
-  --color-ink: #0c0d0f;
-  --color-ink-2: #53575e;
-  --color-ink-3: #8a8e95;
-  --color-line: #e3e3de;
-  --color-line-2: #eeeeea;
-  --color-stage: #0c0d0f;
-  --color-stage-2: #141518;
-  --color-stage-line: #24262b;
-  --color-fuse: #f04a12;
-  --color-fuse-tint: #fff0e8;
-  --color-mark: #ffe14d;
-  --color-red: #e0352b;
-  --color-red-tint: #fdeeec;
-  --color-orange: #c86a00;
-  --color-orange-tint: #fdf3e3;
+  --color-bg: #f3f4f0;
+  --color-panel: #fbfbf8;
+  --color-paper-2: #e9ebe5;
+  --color-ink: #0f1724;
+  --color-ink-2: #4a5361;
+  --color-ink-3: #8a92a0;
+  --color-line: #d9dcd4;
+  --color-line-2: #e6e8e2;
+  --color-stage: #0b1220;
+  --color-stage-2: #121b2c;
+  --color-stage-line: #1f2a3d;
+  --color-fuse: #2f55f0;
+  --color-fuse-tint: #e8edff;
+  --color-sweep: #6e8bff;
+  --color-signal: #f2a51a;
+  --color-signal-tint: #fdf2dc;
+  --color-breach: #e5484d;
+  --color-safe: #0e8a74;
+  --color-mark: #ffd66b;
+  --color-red: #d93a3f;
+  --color-red-tint: #fcebeb;
+  --color-orange: #b66a00;
+  --color-orange-tint: #fcf1de;
   --color-violet: #6b52d1;
-  --color-violet-tint: #f1eefc;
-  --color-green: #12805c;
-  --color-green-tint: #e6f5ee;
-  --color-blue: #2457d6;
-  --color-blue-tint: #eaf0fd;
-  --color-amber: #f5b83d;
+  --color-violet-tint: #efecfb;
+  --color-green: #0e8a74;
+  --color-green-tint: #e2f3ee;
+  --color-blue: #2f55f0;
+  --color-blue-tint: #e8edff;
+  --color-amber: #f2a51a;
 
   --font-sans: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-ui), ui-sans-serif, sans-serif;
@@ -60,10 +66,12 @@ body {
 
 .display {
   font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: -0.045em;
-  line-height: 0.96;
+  font-weight: 640;
+  font-stretch: 118%;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
 }
+.wide { font-stretch: 112%; }
 
 /* highlighter: the inspector's mark on flagged code */
 .mark-sweep {
@@ -87,77 +95,6 @@ body {
   from {
     opacity: 0;
     transform: translateY(14px);
-  }
-}
-
-/* ------------------------------------------------------------ the fuse (hero) — the one orchestrated moment */
-.fuse-track {
-  stroke-dasharray: 3 5;
-}
-
-.fuse-burn {
-  stroke-dasharray: 600;
-  stroke-dashoffset: 600;
-  animation: burn 2.4s cubic-bezier(0.55, 0.1, 0.45, 1) 0.5s forwards;
-}
-
-@keyframes burn {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-.spark {
-  offset-rotate: 0deg;
-  animation: spark-move 2.4s cubic-bezier(0.55, 0.1, 0.45, 1) 0.5s forwards, flicker 0.18s steps(2) infinite;
-  opacity: 0;
-}
-
-@keyframes spark-move {
-  0% {
-    offset-distance: 0%;
-    opacity: 1;
-  }
-  97% {
-    opacity: 1;
-  }
-  100% {
-    offset-distance: 100%;
-    opacity: 0;
-  }
-}
-
-@keyframes flicker {
-  50% {
-    transform: scale(1.25);
-  }
-}
-
-.hit-line {
-  animation: hit 0.5s ease-out 2.85s both;
-}
-
-@keyframes hit {
-  from {
-    background-color: transparent;
-  }
-  to {
-    background-color: rgba(229, 55, 42, 0.16);
-  }
-}
-
-.stamp-in {
-  animation: stamp 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) 3s both;
-}
-
-@keyframes stamp {
-  from {
-    opacity: 0;
-    transform: scale(1.35) rotate(-4deg);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) rotate(-2deg);
   }
 }
 
@@ -211,9 +148,51 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .mark-sweep { transition: none; }
   .rise { animation: none !important; }
-  .fuse-burn, .spark, .hit-line, .stamp-in, .feed-line, .pulse-dot {
+  .feed-line, .pulse-dot, .sweep-rot, .drift, .marquee, .flow-dot, .ping {
     animation: none !important;
   }
-  .fuse-burn { stroke-dashoffset: 0; }
-  .hit-line { background-color: rgba(229, 55, 42, 0.16); }
 }
+
+/* ------------------------------------------------------------ the watch */
+.sweep-rot { transform-origin: 50% 50%; animation: sweep 6s linear infinite; }
+@keyframes sweep { to { transform: rotate(360deg); } }
+
+.ping { animation: ping 2.4s var(--ease-out) infinite; transform-origin: center; transform-box: fill-box; }
+@keyframes ping { 0% { transform: scale(0.6); opacity: 0.9; } 100% { transform: scale(2.6); opacity: 0; } }
+
+.marquee { animation: marquee 60s linear infinite; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+.flow-dot { offset-rotate: 0deg; animation: flow 3.2s cubic-bezier(0.6, 0, 0.4, 1) infinite; }
+@keyframes flow { from { offset-distance: 0%; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { offset-distance: 100%; opacity: 0; } }
+
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity 900ms var(--ease-out), transform 900ms var(--ease-out); }
+.reveal.in { opacity: 1; transform: none; }
+.draw { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1400ms var(--ease-out); }
+.in .draw, .draw.in { stroke-dashoffset: 0; }
+
+.grain { background-image: radial-gradient(rgba(15,23,36,.07) 1px, transparent 1px); background-size: 18px 18px; }
+.grain-dark { background-image: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1px); background-size: 18px 18px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .draw { stroke-dashoffset: 0; transition: none; }
+}
+
+.horizon-sweep { animation: hz 9s linear infinite; }
+@keyframes hz { from { transform: translateX(0px); } to { transform: translateX(1300px); } }
+@media (prefers-reduced-motion: reduce) { .horizon-sweep { animation: none; opacity: 0; } }
+
+.scan-bar { animation: scanbar 3.2s cubic-bezier(.6,0,.4,1) infinite alternate; }
+@keyframes scanbar { from { transform: translateY(6px); } to { transform: translateY(104px); } }
+.bell-ring { animation: bell 3.4s ease-in-out infinite; }
+@keyframes bell { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(14deg); } 82% { transform: rotate(-12deg); } 89% { transform: rotate(6deg); } }
+.type-in { animation: typein 4s steps(1) infinite; }
+.type-in-late { animation: typeinlate 4s steps(1) infinite; }
+@keyframes typein { 0% { opacity: 0; } 30% { opacity: 1; } }
+@keyframes typeinlate { 0% { opacity: 0; } 55% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .scan-bar, .bell-ring, .type-in, .type-in-late { animation: none; } }
+
+.scan-sheen { background: linear-gradient(110deg, transparent 30%, rgba(110,139,255,.18) 50%, transparent 70%); background-size: 250% 100%; animation: sheen 2.2s linear infinite; }
+@keyframes sheen { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .scan-sheen { animation: none; } }

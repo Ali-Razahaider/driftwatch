@@ -19,3 +19,6 @@ frontend/next-env.d.ts
 *.log
 .DS_Store
 frontend/tsconfig.tsbuildinfo
+
+# rendered media (regenerate with video/)
+demo-video/
