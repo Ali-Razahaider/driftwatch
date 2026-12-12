@@ -3,6 +3,7 @@
 import { Check, ChevronDown, Copy, ExternalLink, Quote, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { api, fmtDate, githubLine, type Finding, type Location, type Vuln } from "@/lib/api";
+import { FixPanel } from "./FixPanel";
 import { Button, cx, Notice, StateChip } from "./ui";
 
 export function CodeLines({ repo, sha, locations, max = 3 }: { repo: string; sha: string; locations: Location[]; max?: number }) {
@@ -78,6 +79,7 @@ export function BreakCard({ f, repo, sha }: { f: Finding; repo: string; sha: str
           {f.fix}
         </p>
       )}
+      {d.scope === "prod" && <FixPanel findingId={f.id} identifier={f.identifier} />}
     </article>
   );
 }
@@ -146,6 +148,7 @@ export function SecurityCard({ f, repo, sha }: { f: Finding; repo: string; sha: 
           </ul>
           {vulns.length > 12 && <p className="text-xs text-ink-3">+ {vulns.length - 12} more advisories for this version.</p>}
           {d.manifests && d.manifests.length > 0 && <p className="text-xs text-ink-3">Found in {d.manifests.join(", ")}</p>}
+          {vulns.some((v) => v.fixed.length > 0) && <FixPanel findingId={f.id} identifier={f.identifier} />}
         </div>
       )}
     </article>
