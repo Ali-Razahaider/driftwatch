@@ -76,34 +76,22 @@ def _manifest_locations(repo: str, sha: str, package: str, manifests: list[str])
 
 
 def resolve_replacement(platform: str, identifier: str, replacement: str) -> tuple[str, list[str]]:
-    """Follow the vendor's replacement chain through the dataset until it reaches a model that isn't retired.
-    Returns (suggested replacement, retired IDs on this platform that must not be used)."""
-    import re as _re
+    """(live replacement following the vendor chain, retired IDs on this platform that must not be used)."""
     from datetime import datetime, timezone
 
     from sqlalchemy import select
 
     from app.db import session_scope
     from app.models import Deprecation
+    from app.scanner.breaks import live_replacement
 
     today = datetime.now(timezone.utc).date()
     with session_scope() as db:
-        rows = db.scalars(select(Deprecation).where(Deprecation.platform == platform)).all()
-        info = {r.identifier: (r.shutdown_on, r.replacement) for r in rows}
+        info = {r.identifier: (r.shutdown_on, r.replacement) for r in
+                db.scalars(select(Deprecation).where(Deprecation.platform == platform))}
     retired = sorted(i for i, (when, _) in info.items() if when and when <= today)
-    current, seen = replacement, {identifier}
-    for _ in range(6):
-        tokens = [t for t in _re.findall(r"[A-Za-z0-9][\w.:/-]*[\w]", current or "")
-                  if any(ch.isdigit() for ch in t) and any(c in t for c in "-/.")]
-        live = next((t for t in tokens if t not in info or not info[t][0] or info[t][0] > today), None)
-        if live:
-            return live, retired  # first option the vendor offers that is still available
-        hop = next((t for t in tokens if t in info and t not in seen), None)
-        if not hop:
-            break
-        seen.add(hop)
-        current = info[hop][1] or ""
-    return current, retired
+    target, _ = live_replacement(replacement, info, today, skip={identifier})
+    return target, retired
 
 
 def propose(finding: dict, repo: str, sha: str) -> dict:
