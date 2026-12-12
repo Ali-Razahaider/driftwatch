@@ -40,7 +40,8 @@ def aggregate() -> dict:
     with session_scope() as db:
         repos = db.scalars(select(Repo).where(Repo.full_name.in_(keys), Repo.latest_scan_id.isnot(None))).all()
         rows, ident_counter, vendor_counter = [], Counter(), Counter()
-        exploded_repos = ticking_repos = exploited_repos = rerouted_repos = 0
+        exploded_repos = ticking_repos = exploited_repos = rerouted_repos = contract_repos = 0
+        contract_counter = Counter()
         total_vuln, total_skip = 0, 0
         for repo in repos:
             s = db.get(Scan, repo.latest_scan_id)
@@ -49,6 +50,10 @@ def aggregate() -> dict:
             sm = s.summary or {}
             prod = db.scalars(select(Finding).where(Finding.scan_id == s.id, Finding.category == "break")).all()
             prod = [f for f in prod if (f.details or {}).get("scope") == "prod" and (f.details or {}).get("hardcoded")]
+            contracts = [f for f in prod if (f.details or {}).get("kind") == "contract" and f.state in ("rejected", "ignored", "shape")]
+            contract_repos += 1 if contracts else 0
+            for f in contracts:
+                contract_counter[(f.title, f.state)] += 1
             for f in prod:
                 if f.state in ("exploded", "rerouted"):
                     ident_counter[(f.identifier, (f.details or {}).get("platform_label", f.vendor))] += 1
@@ -71,7 +76,8 @@ def aggregate() -> dict:
     return {
         "repos_scanned": n, "repos_total": len(REPORT_REPOS),
         "with_exploded": exploded_repos, "with_rerouted": rerouted_repos, "with_ticking": ticking_repos,
-        "with_exploited": exploited_repos,
+        "with_exploited": exploited_repos, "with_contract_issue": contract_repos,
+        "top_contract_issues": [{"title": t, "state": st, "repos": c} for (t, st), c in contract_counter.most_common(10)],
         "pct_exploded": round(100 * exploded_repos / n) if n else 0,
         "vulnerable_packages": total_vuln, "skippable": total_skip,
         "pct_skippable": round(100 * total_skip / total_vuln) if total_vuln else 0,

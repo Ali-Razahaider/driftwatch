@@ -16,8 +16,9 @@ from app.agents import analyst
 from app.celery_app import celery
 from app.config import settings
 from app.db import session_scope
-from app.models import Advisory, Deprecation, Finding, Repo, Scan
+from app.models import Advisory, ContractRule, Deprecation, Finding, Repo, Scan
 from app.scanner import breaks as B
+from app.scanner import contracts as C
 from app.scanner import inventory as I
 from app.scanner import reach as R
 from app.scanner import repo as G
@@ -89,10 +90,14 @@ def run(self, scan_id: int) -> dict:
         analyst_budget = 3 if scan.trigger in ("report", "watch") else settings.analyze_top_vulns
         scan.status, scan.stage = "running", "fetch"
         deps = _deps_snapshot(db)
+        rules = [{"key": r.key, "vendor": r.vendor, "platform": r.platform, "model_regex": r.model_regex, "param": r.param,
+                  "effect": r.effect, "replacement": r.replacement, "detect": r.detect or {}, "summary": r.summary,
+                  "quote": r.quote, "source_url": r.source_url}
+                 for r in db.scalars(select(ContractRule).where(ContractRule.quote_verified.is_(True)))]
     workdir = Path(settings.workspace_dir) / public_id
     today = datetime.now(timezone.utc).date()
     try:
-        result = _pipeline(scan_id, full_name, ref, workdir, deps, today, analyst_budget)
+        result = _pipeline(scan_id, full_name, ref, workdir, deps, today, analyst_budget, rules)
         return result
     except G.RepoError as exc:
         _set(scan_id, status="failed", error=str(exc), finished_at=datetime.now(timezone.utc))
@@ -109,7 +114,7 @@ def run(self, scan_id: int) -> dict:
 
 
 def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[dict], today: date,
-              analyst_budget: int = 12) -> dict:
+              analyst_budget: int = 12, rules: list[dict] | None = None) -> dict:
     t0 = datetime.now(timezone.utc)
     rref = G.parse_repo(full_name)
     rref.ref = ref or "HEAD"
@@ -204,6 +209,9 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
     emit(scan_id, "Breaks", f"{n_prod} retiring API{'s' if n_prod != 1 else ''} in production code"
          + (f", {len(break_rows) - n_prod} more in tests/examples" if len(break_rows) > n_prod else ""),
          "success" if n_prod == 0 else "warn")
+
+    # ---------------------------------------------------------------- Contracts (what each LLM call sends)
+    contract_rows = _contract_findings(scan_id, workdir, files, rules or [], packages, examples_prod)
 
     # ---------------------------------------------------------------- Advisories
     _set(scan_id, stage="advisories")
@@ -342,8 +350,8 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
 
     # ---------------------------------------------------------------- Verdict
     _set(scan_id, stage="verdict")
-    rows = break_rows + sec_rows
-    summary = summarize(break_rows, sec_rows, today)
+    rows = contract_rows + break_rows + sec_rows
+    summary = summarize(break_rows, sec_rows, today, contract_rows)
     with session_scope() as db:
         for r in rows:
             db.add(Finding(scan_id=scan_id, **r))
@@ -361,6 +369,89 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
         from app.tasks.notify import after_watch_scan
         after_watch_scan.delay(scan_id)
     return {"scan_id": scan_id, "grade": summary["grade"]}
+
+
+CONTRACT_STATE = {"rejected": "rejected", "unsupported": "rejected", "ignored": "ignored", "replaced": "replaced", "shape": "shape",
+                  "conditional": "conditional"}
+CONTRACT_SEV = {"rejected": "critical", "ignored": "high", "shape": "high", "replaced": "medium", "upgrade": "medium",
+                "conditional": "medium"}
+MODEL_FAMILY = {"openai": "OpenAI", "anthropic": "Anthropic", "gemini-api": "Gemini"}
+
+
+def _contract_findings(scan_id: int, workdir: Path, files: list[str], rules: list[dict], packages, examples_prod: bool) -> list[dict]:
+    if not rules:
+        return []
+    emit(scan_id, "Contracts", f"Checking every LLM call against {len(rules)} vendor rules for rejected and ignored parameters")
+    sdk_versions = {(p.ecosystem, p.name.lower()): p.version for p in packages if p.scope == "prod"}
+    grouped: dict[str, dict] = {}
+    calls = 0
+    for rel in files:
+        if not rel.lower().endswith(C.CODE_EXT):
+            continue
+        try:
+            text = (workdir / rel).read_text(errors="ignore")
+        except OSError:
+            continue
+        if not C.CALL_RE.search(text) and not C.RAW_ENDPOINT.search(text):
+            continue
+        calls += len(C.find_calls(rel, text)) or (1 if C.RAW_ENDPOINT.search(text) else 0)
+        for h in C.check_file(rel, text, rules, sdk_versions):
+            scope = "prod" if (examples_prod and h.scope == "example") else h.scope
+            r = h.rule
+            state = CONTRACT_STATE.get(r["effect"], "rejected")
+            if r["effect"] == "sdk":
+                state = "rejected" if r.get("_sdk_active") else "upgrade"
+            g = grouped.setdefault(r["key"] + "|" + state, {"rule": r, "state": state, "hits": [], "models": set()})
+            g["models"].add(h.call.model or r.get("_models") or "the configured model")
+            if len(g["hits"]) < 40 and not any(x["path"] == h.call.path and x["line"] == h.line for x in g["hits"]):
+                g["hits"].append({"path": h.call.path, "line": h.line, "code": h.code, "scope": scope, "strength": "hardcoded"})
+    rows = []
+    for g in grouped.values():
+        r, state = g["rule"], g["state"]
+        hits = sorted(g["hits"], key=lambda x: {"prod": 0, "example": 1, "test": 2}.get(x["scope"], 3))
+        scope = hits[0]["scope"] if hits else "prod"
+        models = sorted(g["models"])
+        model = models[0]
+        vendor = MODEL_FAMILY.get(r["platform"], r["vendor"])
+        p = r["param"]
+        if state == "rejected" and r["effect"] == "sdk":
+            title = f"`{p}` is rejected by the Anthropic API version your SDK ({r.get('_sdk_version')}) sends"
+            fix = f"Remove `{p}` from Anthropic calls"
+        elif state == "upgrade":
+            title = f"`{p}` will be rejected when you upgrade the anthropic SDK to 2.0"
+            fix = f"Remove `{p}` before upgrading anthropic to 2.0 (current: {r.get('_sdk_version')})"
+        elif state == "rejected":
+            title = f"{model} rejects `{p}`"
+            fix = f"Rename `{p}` to `{r['replacement']}`" if r["replacement"] and r["replacement"].isidentifier() else (
+                f"Remove `{p}`" + (f" and use {r['replacement']}" if r["replacement"] else ""))
+        elif state == "conditional":
+            title = f"`{p}` makes this call fail on {r.get('_models', 'reasoning models')}"
+            fix = f"Send `{r['replacement']}` instead of `{p}` (or choose per model family)"
+        elif state == "ignored":
+            title = f"{model} silently ignores `{p}`"
+            fix = f"Remove `{p}`: it has no effect on {model}, and future models reject it"
+        elif state == "shape":
+            title = f"{model} responses don't start with text: `{p}` reads the wrong block"
+            fix = "Find the text block by type, e.g. next(b.text for b in msg.content if b.type == \"text\")"
+        else:
+            title = f"`{p}` is replaced by `{r['replacement']}` on {model}"
+            fix = f"Replace `{p}` with `{r['replacement']}`"
+        sev = CONTRACT_SEV.get(state, "high") if scope == "prod" else "low"
+        rows.append(dict(
+            category="break", fingerprint=B.fingerprint("contract", r["key"], state), state=state, severity=sev, title=title,
+            identifier=p, vendor=r["platform"], deadline=None, fix=fix, quote=r["quote"], source_url=r["source_url"],
+            locations=hits[:20],
+            details={"kind": "contract", "display": f"{p} → {model}", "param": p, "models": models, "effect": r["effect"],
+                     "rule": r["summary"], "scope": scope, "hardcoded": True, "platform_label": vendor,
+                     "occurrences": len(g["hits"]), "sdk_version": r.get("_sdk_version"), "replacement": r["replacement"] or ""},
+            rank={"critical": 4, "high": 3, "medium": 2, "low": 1}[sev] * 1000 + (600 if state == "rejected" else 300),
+        ))
+        if scope == "prod" and sev in ("critical", "high"):
+            emit(scan_id, "Contracts", f"{title} — {hits[0]['path']}:{hits[0]['line']}", "warn")
+    n = sum(1 for x in rows if x["details"]["scope"] == "prod")
+    emit(scan_id, "Contracts", f"Checked {calls} LLM call{'s' if calls != 1 else ''}: {n} contract problem{'s' if n != 1 else ''} in production code",
+         "warn" if n else "success")
+    return rows
 
 
 def _fix_text(d: dict, info: dict, today: date) -> str:
@@ -407,7 +498,11 @@ def _load_advisories(ids: list[str]) -> dict[str, dict]:
     return out
 
 
-def summarize(break_rows: list[dict], sec_rows: list[dict], today: date) -> dict:
+def summarize(break_rows: list[dict], sec_rows: list[dict], today: date, contract_rows: list[dict] | None = None) -> dict:
+    contract_rows = contract_rows or []
+    cprod = [c for c in contract_rows if c["details"]["scope"] == "prod"]
+    rejected = [c for c in cprod if c["state"] == "rejected"]
+    ignored = [c for c in cprod if c["state"] in ("ignored", "shape")]
     prod_all = [b for b in break_rows if b["details"]["scope"] == "prod"]
     # headline numbers only count lines that actually set/pass the value; lists and catalogs are "mentioned"
     prod_breaks = [b for b in prod_all if b["details"]["hardcoded"]]
@@ -424,6 +519,8 @@ def summarize(break_rows: list[dict], sec_rows: list[dict], today: date) -> dict
     score -= min(10, 2 * mentioned)
     score -= min(20, 8 * len(rerouted) + 5 * len(unsupported))
     score -= min(25, sum(12 if b["details"]["days_left"] <= 90 else 6 for b in ticking))
+    score -= min(45, 18 * len(rejected))
+    score -= min(20, 6 * len(ignored))
     score -= min(50, 30 * len(exploited))
     score -= min(30, 12 * sum(1 for s in reachable if s["severity"] in ("critical", "high")) + 5 * sum(1 for s in reachable if s["severity"] not in ("critical", "high")))
     score -= min(15, 5 * len(imported_bad))
@@ -431,22 +528,32 @@ def summarize(break_rows: list[dict], sec_rows: list[dict], today: date) -> dict
     grade = "A" if score >= 90 else "B" if score >= 78 else "C" if score >= 62 else "D" if score >= 45 else "F"
     bombs = len(exploded) + len(rerouted) + len(ticking)
     next_bomb = ticking[0] if ticking else None
+
+    def n(k, one, many):
+        return f"{k} {one if k == 1 else many}"
+
+    parts = []
+    if rejected:
+        parts.append(n(len(rejected), "call setting the model rejects", "call settings the model rejects"))
     if exploded:
-        headline = f"{len(exploded)} time bomb{'s' if len(exploded) != 1 else ''} already went off"
-    elif ticking:
-        headline = f"Next time bomb goes off in {next_bomb['details']['days_left']} days"
-    elif rerouted:
-        headline = f"{len(rerouted)} model{'s' if len(rerouted) != 1 else ''} silently rerouted"
-    else:
-        headline = "No time bombs found"
+        parts.append(n(len(exploded), "retired model still in use", "retired models still in use"))
     if exploited:
-        headline += f" · {len(exploited)} vulnerabilit{'ies' if len(exploited) != 1 else 'y'} exploited in the wild"
-    elif reachable:
-        headline += f" · {len(reachable)} vulnerable package{'s' if len(reachable) != 1 else ''} called by your code"
+        parts.append(n(len(exploited), "vulnerability exploited in the wild", "vulnerabilities exploited in the wild"))
+    if ignored:
+        parts.append(n(len(ignored), "setting silently ignored", "settings silently ignored"))
+    if rerouted:
+        parts.append(n(len(rerouted), "model silently rerouted", "models silently rerouted"))
+    if reachable and not exploited:
+        parts.append(n(len(reachable), "vulnerable package your code calls", "vulnerable packages your code calls"))
+    if not parts and ticking:
+        parts.append(f"Nothing broken yet. {next_bomb['details'].get('display', next_bomb['identifier'])} shuts down in {next_bomb['details']['days_left']} days")
+    headline = " · ".join(parts[:2]) if parts else "Nothing here will break on a vendor's schedule"
+    headline = headline[0].upper() + headline[1:]
     return {
         "grade": grade, "score": score, "headline": headline, "bombs": bombs,
         "exploded": len(exploded), "rerouted": len(rerouted), "unsupported": len(unsupported), "ticking": len(ticking),
         "breaks_other": len(break_rows) - len(prod_all), "mentioned": mentioned,
+        "rejected": len(rejected), "ignored": len(ignored), "contracts": len(cprod),
         "next_bomb": {"identifier": next_bomb["details"].get("display", next_bomb["identifier"]), "days_left": next_bomb["details"]["days_left"],
                       "date": next_bomb["deadline"].isoformat(), "vendor": next_bomb["details"]["platform_label"]} if next_bomb else None,
         "first_exploded": {"identifier": exploded[0]["details"].get("display", exploded[0]["identifier"]), "vendor": exploded[0]["details"]["platform_label"],
