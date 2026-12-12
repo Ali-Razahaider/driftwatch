@@ -152,12 +152,12 @@ def badge(owner: str, name: str, db: Session = Depends(get_db)) -> Response:
     repo = db.scalar(select(Repo).where(Repo.full_name == f"{owner}/{name}".lower()))
     s = db.get(Scan, repo.latest_scan_id) if repo and repo.latest_scan_id else None
     if not s or not s.summary:
-        svg = _badge("defuse", "not scanned", "#6e7681")
+        svg = _badge("driftwatch", "not scanned", "#6e7681")
     else:
         sm = s.summary
         bombs = sm.get("exploded", 0) + sm.get("ticking", 0) + sm.get("rerouted", 0)
         value = f"{sm['grade']} · " + ("no time bombs" if bombs == 0 else f"{bombs} time bomb{'s' if bombs != 1 else ''}")
-        svg = _badge("defuse", value, BADGE_COLORS.get(sm["grade"], "#6e7681"))
+        svg = _badge("driftwatch", value, BADGE_COLORS.get(sm["grade"], "#6e7681"))
     return Response(svg, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=3600"})
 
 

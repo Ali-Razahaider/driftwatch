@@ -1,6 +1,6 @@
 """Copilot: the chat agent. Tool-using, streaming, source-citing.
 
-Tools reach the live web through Olostep (search, cited answers, page reads) and Defuse's own data
+Tools reach the live web through Olostep (search, cited answers, page reads) and Driftwatch's own data
 (retirement dataset, vulnerability intel, repo scans). Every tool call is streamed to the UI as a step.
 """
 
@@ -261,7 +261,7 @@ TOOLS: dict[str, dict] = {
                       "focus": {"type": "string", "description": "optional keywords to focus on in long pages"}},
                       "required": ["url"]}},
     "find_retirements": {"fn": t_find_retirements, "label": lambda a: "Looking up retirements" + (f" for “{a.get('query') or a.get('platform')}”" if (a.get('query') or a.get('platform')) else ""),
-                         "description": "Query Defuse's verified dataset of retiring AI models, runtimes and CI actions (OpenAI, Anthropic, Gemini API, Vertex AI, Mistral, Cohere, Groq, Bedrock, AWS Lambda, GitHub Actions). Filter by identifier substring, platform/vendor, or upcoming_days.",
+                         "description": "Query Driftwatch's verified dataset of retiring AI models, runtimes and CI actions (OpenAI, Anthropic, Gemini API, Vertex AI, Mistral, Cohere, Groq, Bedrock, AWS Lambda, GitHub Actions). Filter by identifier substring, platform/vendor, or upcoming_days.",
                          "parameters": {"type": "object", "properties": {
                              "query": {"type": "string", "description": "identifier substring, e.g. 'gpt-4' or 'claude-3'"},
                              "platform": {"type": "string", "description": "e.g. openai, anthropic, gemini-api, vertex-ai, aws-lambda, github-actions"},
@@ -273,10 +273,10 @@ TOOLS: dict[str, dict] = {
                           "name": {"type": "string"}, "version": {"type": "string"}},
                           "required": ["ecosystem", "name", "version"]}},
     "scan_repo": {"fn": t_scan_repo, "label": lambda a: f"Scanning {a.get('repo', '')}",
-                  "description": "Run a full Defuse scan of a public GitHub repo (retired APIs + vulnerabilities). Takes 10-90 seconds. Returns summary and top findings.",
+                  "description": "Run a full Driftwatch scan of a public GitHub repo (retired APIs + vulnerabilities). Takes 10-90 seconds. Returns summary and top findings.",
                   "parameters": {"type": "object", "properties": {"repo": {"type": "string", "description": "owner/name or GitHub URL"}}, "required": ["repo"]}},
     "get_finding": {"fn": t_get_finding, "label": lambda a: "Reading the finding",
-                    "description": "Read one finding from a Defuse scan: code locations, vendor evidence, state, deadline and suggested fix.",
+                    "description": "Read one finding from a Driftwatch scan: code locations, vendor evidence, state, deadline and suggested fix.",
                     "parameters": {"type": "object", "properties": {"finding_id": {"type": "integer"}}, "required": ["finding_id"]}},
     "suggest_fix": {"fn": t_suggest_fix, "label": lambda a: "Writing a patch",
                     "description": "Generate a minimal, verified patch (unified diff) for one finding, against the scanned commit. Use when the user wants the fix or asks how to change the code.",
@@ -298,11 +298,11 @@ TOOLS: dict[str, dict] = {
                         "parameters": {"type": "object", "properties": {
                             "scan_id": {"type": "string"}, "repo": {"type": "string"}, "contains": {"type": "string"}}}},
     "get_scan": {"fn": t_get_scan, "label": lambda a: "Opening scan report",
-                 "description": "Read an existing Defuse scan by its id.",
+                 "description": "Read an existing Driftwatch scan by its id.",
                  "parameters": {"type": "object", "properties": {"scan_id": {"type": "string"}}, "required": ["scan_id"]}},
 }
 
-SYSTEM = """You are Defuse Copilot, an engineering assistant for keeping software stacks from breaking or getting hacked.
+SYSTEM = """You are Mender, the Driftwatch agent who explains findings and writes fixes: an engineering assistant for keeping software stacks from breaking or getting hacked.
 You help with: retiring AI models/APIs/runtimes/CI actions, dependency vulnerabilities, upgrade paths, vendor changelogs,
 and general technical research on the live web.
 

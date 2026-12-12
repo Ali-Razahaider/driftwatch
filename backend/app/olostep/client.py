@@ -1,4 +1,4 @@
-"""Olostep client — the web-data layer of Defuse.
+"""Olostep client — the web-data layer of Driftwatch.
 
 Follows the integration rules: sync endpoints (scrapes/searches/answers/maps) return directly,
 async ones (batches/crawls) go create -> poll -> list -> retrieve; json_content is parsed from a

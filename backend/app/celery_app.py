@@ -7,7 +7,7 @@ from celery.signals import task_failure
 from app.config import settings
 
 celery = Celery("defuse", broker=settings.redis_url, backend=settings.redis_url,
-                include=["app.tasks.scan", "app.tasks.knowledge", "app.tasks.notify", "app.tasks.report"])
+                include=["app.tasks.scan", "app.tasks.knowledge", "app.tasks.notify", "app.tasks.report", "app.tasks.monitor"])
 
 celery.conf.update(
     task_acks_late=True,
@@ -27,6 +27,7 @@ celery.conf.update(
         "knowledge.extract_source": {"queue": "llm"},
         "knowledge.*": {"queue": "web"},
         "notify.*": {"queue": "web"},
+        "monitor.*": {"queue": "web"},
         "report.*": {"queue": "web"},
     },
     timezone="UTC",
@@ -35,6 +36,7 @@ celery.conf.update(
         "dataset-refresh-daily": {"task": "knowledge.refresh_batch", "schedule": crontab(hour=3, minute=0)},
         "watches-daily": {"task": "notify.run_watches", "schedule": crontab(hour=4, minute=0)},
         "housekeeping": {"task": "scan.housekeeping", "schedule": crontab(minute="*/10")},
+        "signals-hourly": {"task": "monitor.check_signals", "schedule": crontab(minute=17)},
         "report-weekly": {"task": "report.run_all", "schedule": crontab(hour=5, minute=0, day_of_week="mon")},
     },
 )

@@ -24,7 +24,7 @@ _client: httpx.Client | None = None
 def http() -> httpx.Client:
     global _client
     if _client is None:
-        _client = httpx.Client(timeout=httpx.Timeout(30, connect=10), headers={"User-Agent": "defuse-scanner"},
+        _client = httpx.Client(timeout=httpx.Timeout(30, connect=10), headers={"User-Agent": "driftwatch-scanner"},
                                limits=httpx.Limits(max_connections=20))
     return _client
 

@@ -10,9 +10,9 @@ from app.routers import chat, dataset, developer, scans, system
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("api")
 
-app = FastAPI(title="Defuse API", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json",
-              description="Find the time bombs in a codebase: retired AI models, runtimes and CI actions, plus the "
-                          "dependency vulnerabilities that actually matter. Powered by Olostep.")
+app = FastAPI(title="Driftwatch API", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json",
+              description="Continuous monitoring for what will break and what can be exploited: LLM calls, runtimes, CI actions and "
+                          "dependencies. Powered by Olostep.")
 
 
 @app.middleware("http")

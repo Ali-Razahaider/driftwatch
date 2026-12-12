@@ -53,7 +53,7 @@ class Target:
 def _client(provider: str) -> OpenAI:
     if provider not in _clients:
         cfg = PROVIDERS[provider]
-        headers = {"HTTP-Referer": settings.app_url, "X-Title": "Defuse"} if provider == "openrouter" else None
+        headers = {"HTTP-Referer": settings.app_url, "X-Title": "Driftwatch"} if provider == "openrouter" else None
         _clients[provider] = OpenAI(api_key=cfg["key"](), base_url=cfg["base_url"], timeout=settings.llm_timeout_s,
                                     max_retries=0, default_headers=headers)
     return _clients[provider]

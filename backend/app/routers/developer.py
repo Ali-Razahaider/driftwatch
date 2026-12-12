@@ -80,11 +80,13 @@ def v1_chat(body: ChatIn, key: ApiKey = Depends(api_key)):
 
 class WatchIn(BaseModel):
     repo: str = Field(min_length=3, max_length=300)
-    channel: str = Field(pattern="^(webhook|gchat|slack)$")
-    url: str = Field(min_length=10, max_length=1000)
+    channel: str = Field(pattern="^(app|webhook|gchat|slack)$")
+    url: str = Field(default="", max_length=1000)
 
 
 def _validate_target(channel: str, url: str) -> None:
+    if channel == "app":
+        return
     if not url.startswith("https://"):
         raise HTTPException(422, "The destination URL must start with https://")
     if channel == "gchat" and not url.startswith("https://chat.googleapis.com/"):
@@ -110,7 +112,7 @@ def _create_watch(db: Session, body: WatchIn, key_id: int | None, owner: str = "
     db.commit()
     return {"id": w.public_id, "repo": repo.display_name or repo.full_name, "channel": w.channel,
             "signing_secret": w.secret if w.channel == "webhook" else None,
-            "note": "Defuse re-scans this repo daily and notifies you only about new findings."}
+            "note": "Driftwatch re-scans this repo daily and notifies you only about new findings."}
 
 
 @router.post("/api/watches")
@@ -125,6 +127,10 @@ def create_watch(body: WatchIn, request: Request, response: Response, db: Sessio
     try:
         test_delivery(w.id)
         out["test"] = "delivered"
+        if w.channel == "app":
+            # first look: run a fresh scan so the watch starts from today's state
+            from app.tasks.scan import create_scan
+            create_scan(out["repo"], trigger="watch", reuse_minutes=0)
     except Exception as exc:
         out["test"] = f"failed: {str(exc)[:160]}"
     return out
@@ -145,6 +151,12 @@ def v1_delete_watch(public_id: str, key: ApiKey = Depends(api_key), db: Session 
     return {"ok": True}
 
 
+def recent_alerts(watch_id: int, limit: int = 5) -> list[dict]:
+    from app.tasks.notify import alerts_for
+
+    return alerts_for(watch_id, limit)
+
+
 def _mask(url: str) -> str:
     return url[:36] + "…" if len(url) > 40 else url
 
@@ -160,7 +172,7 @@ def my_watches(request: Request, db: Session = Depends(get_db)) -> list[dict]:
         s = db.get(Scan, repo.latest_scan_id) if repo.latest_scan_id else None
         out.append({"id": w.public_id, "repo": repo.display_name or repo.full_name, "channel": w.channel, "target": _mask(w.target_url),
                     "deliveries": w.deliveries, "last_notified_at": w.last_notified_at.isoformat() if w.last_notified_at else None,
-                    "last_error": w.last_error, "created_at": w.created_at.isoformat(),
+                    "last_error": w.last_error, "created_at": w.created_at.isoformat(), "alerts": recent_alerts(w.id, 5),
                     "latest": {"id": s.public_id, "grade": (s.summary or {}).get("grade"), "headline": (s.summary or {}).get("headline"),
                                "finished_at": s.finished_at.isoformat() if s.finished_at else None} if s and s.status == "done" else None})
     return out

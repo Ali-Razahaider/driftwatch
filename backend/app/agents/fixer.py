@@ -40,7 +40,7 @@ Rules:
 def _raw(repo: str, sha: str, path: str) -> str | None:
     try:
         r = httpx.get(f"https://raw.githubusercontent.com/{repo}/{sha or 'HEAD'}/{path}", timeout=20,
-                      headers={"User-Agent": "defuse-fixer"}, follow_redirects=True)
+                      headers={"User-Agent": "driftwatch-fixer"}, follow_redirects=True)
         if r.status_code == 200 and len(r.content) < 1_500_000:
             return r.text
     except httpx.HTTPError:

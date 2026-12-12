@@ -43,7 +43,7 @@ def stream_turn(owner: str, body: ChatIn):
                 scan_db_id = s.id
                 from app.models import Repo
                 r = db.get(Repo, s.repo_id)
-                context = (f"The user is looking at Defuse scan report {s.public_id} for {r.display_name or r.full_name} at commit "
+                context = (f"The user is looking at Driftwatch scan report {s.public_id} for {r.display_name or r.full_name} at commit "
                            f"{s.commit_sha[:7]}. Use get_scan('{s.public_id}') for findings, and search_repo/read_repo_file/"
                            f"list_repo_files with scan_id='{s.public_id}' to read the actual code.")
         if body.finding_id:
@@ -60,7 +60,7 @@ def stream_turn(owner: str, body: ChatIn):
         elif conv.context_scan_id and not context:
             s = db.get(Scan, conv.context_scan_id)
             if s:
-                context = (f"The user is looking at Defuse scan report {s.public_id}. Use get_scan('{s.public_id}') for findings and "
+                context = (f"The user is looking at Driftwatch scan report {s.public_id}. Use get_scan('{s.public_id}') for findings and "
                            f"search_repo/read_repo_file with scan_id='{s.public_id}' to read the code.")
         history = [{"role": m.role, "content": m.content} for m in
                    db.scalars(select(Message).where(Message.conversation_id == conv.id).order_by(Message.id))]

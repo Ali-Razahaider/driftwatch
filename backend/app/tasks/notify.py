@@ -12,6 +12,7 @@ from sqlalchemy import select
 from app.celery_app import celery
 from app.config import settings
 from app.db import session_scope
+from app.infra import r
 from app.models import Finding, Repo, Scan, Watch
 
 log = logging.getLogger(__name__)
@@ -41,7 +42,7 @@ def _new_findings(db, scan: Scan) -> list[Finding]:
 
 def payload_for(scan: Scan, repo: Repo, findings: list[Finding]) -> dict:
     return {
-        "event": "defuse.new_findings", "repo": repo.display_name or repo.full_name, "scan_id": scan.public_id,
+        "event": "driftwatch.new_findings", "repo": repo.display_name or repo.full_name, "scan_id": scan.public_id,
         "report_url": f"{settings.app_url}/scan/{scan.public_id}", "summary": scan.summary,
         "findings": [{"category": f.category, "state": f.state, "severity": f.severity, "title": f.title, "fix": f.fix,
                       "deadline": f.deadline.isoformat() if f.deadline else None,
@@ -52,26 +53,42 @@ def payload_for(scan: Scan, repo: Repo, findings: list[Finding]) -> dict:
 
 def gchat_card(p: dict) -> dict:
     lines = "\n".join(f"• <b>{f['title']}</b>" + (f"<br>{f['fix']}" if f["fix"] else "") for f in p["findings"][:8])
-    return {"text": f"Defuse: {len(p['findings'])} new finding(s) in {p['repo']}",
-            "cardsV2": [{"cardId": "defuse", "card": {
-                "header": {"title": f"Defuse · {p['repo']}", "subtitle": p["summary"].get("headline", "")},
+    return {"text": f"Driftwatch: {len(p['findings'])} new finding(s) in {p['repo']}",
+            "cardsV2": [{"cardId": "driftwatch", "card": {
+                "header": {"title": f"Driftwatch · {p['repo']}", "subtitle": p["summary"].get("headline", "")},
                 "sections": [{"widgets": [{"textParagraph": {"text": lines or "No details"}},
                                           {"buttonList": {"buttons": [{"text": "Open report", "onClick": {"openLink": {"url": p["report_url"]}}}]}}]}]}}]}
 
 
+def _record(watch: Watch, p: dict) -> None:
+    """Every alert is kept (in Redis, last 50 per watch) so the Monitor page can show it, whatever the channel."""
+    item = {"at": datetime.now(timezone.utc).isoformat(), "headline": (p.get("summary") or {}).get("headline", ""),
+            "scan_id": p.get("scan_id"), "event": p.get("event"),
+            "findings": [{"title": f["title"], "state": f["state"], "severity": f["severity"]} for f in p.get("findings", [])[:8]]}
+    r.lpush(f"watch:alerts:{watch.id}", json.dumps(item))
+    r.ltrim(f"watch:alerts:{watch.id}", 0, 49)
+
+
+def alerts_for(watch_id: int, limit: int = 5) -> list[dict]:
+    return [json.loads(x) for x in r.lrange(f"watch:alerts:{watch_id}", 0, max(0, limit - 1))]
+
+
 def deliver(watch: Watch, p: dict) -> None:
+    _record(watch, p)
+    if watch.channel == "app":
+        return
     if watch.channel == "gchat":
         body = gchat_card(p)
         headers = {"Content-Type": "application/json"}
     elif watch.channel == "slack":
-        text = f"*Defuse · {p['repo']}*: {p['summary'].get('headline', '')}\n" + "\n".join(
+        text = f"*Driftwatch · {p['repo']}*: {p['summary'].get('headline', '')}\n" + "\n".join(
             f"• {f['title']}" for f in p["findings"][:10]) + f"\n<{p['report_url']}|Open report>"
         body, headers = {"text": text}, {"Content-Type": "application/json"}
     else:
         body = p
         raw = json.dumps(body, sort_keys=True).encode()
         sig = hmac.new(watch.secret.encode(), raw, hashlib.sha256).hexdigest()
-        headers = {"Content-Type": "application/json", "X-Defuse-Signature": f"sha256={sig}", "X-Defuse-Event": p["event"]}
+        headers = {"Content-Type": "application/json", "X-Driftwatch-Signature": f"sha256={sig}", "X-Driftwatch-Event": p["event"]}
         resp = httpx.post(watch.target_url, content=raw, headers=headers, timeout=15)
         resp.raise_for_status()
         return
@@ -108,7 +125,7 @@ def test_delivery(watch_id: int) -> None:
     with session_scope() as db:
         w = db.get(Watch, watch_id)
         repo = db.get(Repo, w.repo_id)
-        p = {"event": "defuse.test", "repo": repo.display_name or repo.full_name, "scan_id": None,
+        p = {"event": "driftwatch.test", "repo": repo.display_name or repo.full_name, "scan_id": None,
              "report_url": settings.app_url, "summary": {"headline": "Test notification: your watch is connected"},
              "findings": []}
         deliver(w, p)

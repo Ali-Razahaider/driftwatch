@@ -75,12 +75,12 @@ def repo_metadata(ref: RepoRef) -> dict | None:
     except httpx.HTTPError:
         return None
     if resp.status_code == 404:
-        raise RepoError(f"GitHub says {ref.full_name} doesn't exist or is private. Defuse scans public repos.")
+        raise RepoError(f"GitHub says {ref.full_name} doesn't exist or is private. Driftwatch scans public repos.")
     if resp.status_code != 200:
         return None
     d = resp.json()
     if d.get("private"):
-        raise RepoError("That repo is private. Defuse scans public repos.")
+        raise RepoError("That repo is private. Driftwatch scans public repos.")
     return {"full_name": d["full_name"], "stars": d.get("stargazers_count", 0), "description": d.get("description") or "",
             "default_branch": d.get("default_branch") or "main", "archived": d.get("archived", False),
             "size_kb": d.get("size", 0)}
@@ -135,7 +135,7 @@ def fetch(ref: RepoRef, dest: Path) -> dict:
                     if time.monotonic() > self.deadline:
                         raise RepoError(f"Downloading {ref.full_name} from GitHub took too long. Very large repos are skipped for now.")
                     if self.total > max_bytes:
-                        raise RepoError(f"{ref.full_name} is larger than {settings.max_repo_mb} MB; Defuse skips very large repos for now.")
+                        raise RepoError(f"{ref.full_name} is larger than {settings.max_repo_mb} MB; Driftwatch skips very large repos for now.")
                     self.buf += chunk
                 if n < 0:
                     out, self.buf = self.buf, b""

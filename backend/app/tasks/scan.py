@@ -101,7 +101,7 @@ def run(self, scan_id: int) -> dict:
         return result
     except G.RepoError as exc:
         _set(scan_id, status="failed", error=str(exc), finished_at=datetime.now(timezone.utc))
-        emit(scan_id, "Fetcher", str(exc), "error")
+        emit(scan_id, "Scout", str(exc), "error")
         return {"error": str(exc)}
     except Exception as exc:
         log.exception("scan %s failed", scan_id)
@@ -120,7 +120,7 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
     rref.ref = ref or "HEAD"
 
     # ---------------------------------------------------------------- Fetcher
-    emit(scan_id, "Fetcher", f"Downloading {rref.full_name} from GitHub")
+    emit(scan_id, "Scout", f"Downloading {rref.full_name} from GitHub")
     meta = G.repo_metadata(rref)
     if meta:
         with session_scope() as db:
@@ -131,21 +131,21 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
     fetched = G.fetch(rref, workdir)
     files = [rel for _, rel in G.iter_files(workdir)]
     _set(scan_id, commit_sha=fetched["commit_sha"], stage="inventory")
-    emit(scan_id, "Fetcher", f"Read {fetched['files']:,} files at commit {fetched['commit_sha'][:7]}", "success",
+    emit(scan_id, "Scout", f"Read {fetched['files']:,} files at commit {fetched['commit_sha'][:7]}", "success",
          files=fetched["files"])
 
     # ---------------------------------------------------------------- Inventory
     packages, manifests = I.build_inventory(workdir, files)
     ecos = sorted({p.ecosystem for p in packages})
     if manifests:
-        emit(scan_id, "Inventory", f"Found {len(manifests)} lockfile{'s' if len(manifests) != 1 else ''} with "
+        emit(scan_id, "Scout", f"Found {len(manifests)} lockfile{'s' if len(manifests) != 1 else ''} with "
              f"{len(packages):,} packages ({', '.join(ecos) or 'none parsed'})", "success")
     else:
-        emit(scan_id, "Inventory", "No lockfiles found, so dependency vulnerabilities can't be checked precisely", "warn")
+        emit(scan_id, "Scout", "No lockfiles found, so dependency vulnerabilities can't be checked precisely", "warn")
 
     # ---------------------------------------------------------------- Breaks
     _set(scan_id, stage="breaks")
-    emit(scan_id, "Breaks", f"Checking code and config against {len(deps):,} retirements from "
+    emit(scan_id, "Warden", f"Checking code and config against {len(deps):,} retirements from "
          f"{len({d['platform'] for d in deps})} vendors")
     matcher = B.Matcher(deps, today, settings.horizon_days)
     by_platform: dict[str, dict] = {}
@@ -155,7 +155,7 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
     from app.scanner.paths import examples_are_the_product
     examples_prod = examples_are_the_product(files)
     if examples_prod:
-        emit(scan_id, "Breaks", "This repo's code lives in examples, so examples are treated as production code")
+        emit(scan_id, "Warden", "This repo's code lives in examples, so examples are treated as production code")
         for bf in break_findings:
             for h in bf.hits:
                 if h.scope == "example":
@@ -204,9 +204,9 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
         ))
         if scope == "prod" and sev in ("critical", "high"):
             h = hits[0]
-            emit(scan_id, "Breaks", f"{title} — {h.path}:{h.line}", "warn", identifier=d["identifier"])
+            emit(scan_id, "Warden", f"{title} — {h.path}:{h.line}", "warn", identifier=d["identifier"])
     n_prod = sum(1 for b in break_rows if b["details"]["scope"] == "prod")
-    emit(scan_id, "Breaks", f"{n_prod} retiring API{'s' if n_prod != 1 else ''} in production code"
+    emit(scan_id, "Warden", f"{n_prod} retiring API{'s' if n_prod != 1 else ''} in production code"
          + (f", {len(break_rows) - n_prod} more in tests/examples" if len(break_rows) > n_prod else ""),
          "success" if n_prod == 0 else "warn")
 
@@ -217,7 +217,7 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
     _set(scan_id, stage="advisories")
     sec_rows: list[dict] = []
     if packages:
-        emit(scan_id, "Advisories", f"Looking up {len(packages):,} package versions in OSV.dev")
+        emit(scan_id, "Tracer", f"Looking up {len(packages):,} package versions in OSV.dev")
         keyed = {p.key: p for p in packages}
         osv_hits = V.osv_query(list(keyed.keys()))
         vuln_ids = sorted({vid for ids in osv_hits.values() for vid in ids})
@@ -225,7 +225,7 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
         kev = V.kev_set()
         all_cves = sorted({c for a in advisories.values() for c in V.cves_of(a)})
         epss = V.epss(all_cves)
-        emit(scan_id, "Advisories", f"{len(osv_hits)} vulnerable package version{'s' if len(osv_hits) != 1 else ''}, "
+        emit(scan_id, "Tracer", f"{len(osv_hits)} vulnerable package version{'s' if len(osv_hits) != 1 else ''}, "
              f"{len(vuln_ids)} advisories; checking CISA's exploited-in-the-wild list and EPSS",
              "warn" if osv_hits else "success")
 
@@ -263,7 +263,7 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
         need = need[:analyst_budget]
         if need:
             _set(scan_id, stage="analyst")
-            emit(scan_id, "Analyst", f"Reading {len(need)} advisor{'ies' if len(need) != 1 else 'y'} to find the exact vulnerable functions")
+            emit(scan_id, "Tracer", f"Reading {len(need)} advisor{'ies' if len(need) != 1 else 'y'} to find the exact vulnerable functions")
 
             def work(item):
                 vid, p = item
@@ -274,7 +274,7 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
                         adv.analysis, adv.analyzed_at = res, datetime.now(timezone.utc)
                 advisories[vid]["_analysis"] = res
                 if res.get("symbols"):
-                    emit(scan_id, "Analyst", f"{vid} ({p.name}): vulnerable surface is {', '.join(res['symbols'][:3])}")
+                    emit(scan_id, "Tracer", f"{vid} ({p.name}): vulnerable surface is {', '.join(res['symbols'][:3])}")
                 return res
 
             with ThreadPoolExecutor(4) as ex:
@@ -345,7 +345,7 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
         n_re = sum(1 for s in sec_rows if s["state"] == "reachable")
         n_im = sum(1 for s in sec_rows if s["state"] == "imported")
         if sec_rows:
-            emit(scan_id, "Reach", f"{n_ex} exploited in the wild, {n_re} called by your code, {n_im} imported, "
+            emit(scan_id, "Tracer", f"{n_ex} exploited in the wild, {n_re} called by your code, {n_im} imported, "
                  f"{len(sec_rows) - n_ex - n_re - n_im} not reachable from your code", "warn" if (n_ex or n_re) else "success")
 
     # ---------------------------------------------------------------- Verdict
@@ -364,7 +364,7 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
         repo = db.get(Repo, scan.repo_id)
         repo.latest_scan_id = scan_id
         trigger = scan.trigger
-    emit(scan_id, "Verdict", summary["headline"], "success", grade=summary["grade"])
+    emit(scan_id, "Marshal", summary["headline"], "success", grade=summary["grade"])
     if trigger == "watch":
         from app.tasks.notify import after_watch_scan
         after_watch_scan.delay(scan_id)
@@ -381,7 +381,7 @@ MODEL_FAMILY = {"openai": "OpenAI", "anthropic": "Anthropic", "gemini-api": "Gem
 def _contract_findings(scan_id: int, workdir: Path, files: list[str], rules: list[dict], packages, examples_prod: bool) -> list[dict]:
     if not rules:
         return []
-    emit(scan_id, "Contracts", f"Checking every LLM call against {len(rules)} vendor rules for rejected and ignored parameters")
+    emit(scan_id, "Warden", f"Checking every LLM call against {len(rules)} vendor rules for rejected and ignored parameters")
     sdk_versions = {(p.ecosystem, p.name.lower()): p.version for p in packages if p.scope == "prod"}
     grouped: dict[str, dict] = {}
     calls = 0
@@ -447,9 +447,9 @@ def _contract_findings(scan_id: int, workdir: Path, files: list[str], rules: lis
             rank={"critical": 4, "high": 3, "medium": 2, "low": 1}[sev] * 1000 + (600 if state == "rejected" else 300),
         ))
         if scope == "prod" and sev in ("critical", "high"):
-            emit(scan_id, "Contracts", f"{title} — {hits[0]['path']}:{hits[0]['line']}", "warn")
+            emit(scan_id, "Warden", f"{title} — {hits[0]['path']}:{hits[0]['line']}", "warn")
     n = sum(1 for x in rows if x["details"]["scope"] == "prod")
-    emit(scan_id, "Contracts", f"Checked {calls} LLM call{'s' if calls != 1 else ''}: {n} contract problem{'s' if n != 1 else ''} in production code",
+    emit(scan_id, "Warden", f"Checked {calls} LLM call{'s' if calls != 1 else ''}: {n} contract problem{'s' if n != 1 else ''} in production code",
          "warn" if n else "success")
     return rows
 

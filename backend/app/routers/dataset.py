@@ -97,7 +97,29 @@ def feed(db: Session = Depends(get_db)) -> Response:
         items.append(f"<item><title>{escape(title)}</title><link>{escape(c['source_url'])}</link>"
                      f"<guid isPermaLink=\"false\">{escape(c['platform'] + ':' + c['identifier'] + ':' + c['ts'])}</guid>"
                      f"<pubDate>{escape(c['ts'])}</pubDate></item>")
-    xml = (f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Defuse: API retirements</title>'
+    xml = (f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Driftwatch: API retirements</title>'
            f"<link>{escape(settings.app_url)}/retirements</link><description>New and changed retirements of AI models, runtimes "
            f"and CI actions, read daily from vendor pages.</description>{''.join(items)}</channel></rss>")
     return Response(xml, media_type="application/rss+xml")
+
+
+@router.get("/signals")
+def signals(limit: int = 30, db: Session = Depends(get_db)) -> dict:
+    """What changed in the outside world: newly exploited CVEs and vendor retirements, newest first."""
+    from app.tasks.monitor import recent_signals
+
+    today = date.today()
+    soon = db.scalar(select(func.count()).select_from(Deprecation).where(
+        Deprecation.quote_verified.is_(True), Deprecation.shutdown_on >= today,
+        Deprecation.shutdown_on <= date.fromordinal(today.toordinal() + 90)))
+    upcoming, seen = [], set()
+    for d in db.scalars(select(Deprecation).where(Deprecation.quote_verified.is_(True), Deprecation.shutdown_on >= today,
+                                                  Deprecation.kind == "model").order_by(Deprecation.shutdown_on).limit(40)):
+        if d.identifier in seen:
+            continue
+        seen.add(d.identifier)
+        upcoming.append({"type": "retiring", "id": d.identifier, "vendor": d.vendor, "date": d.shutdown_on.isoformat(),
+                         "days": (d.shutdown_on - today).days, "replacement": d.replacement, "url": d.source_url})
+        if len(upcoming) >= 8:
+            break
+    return {"signals": recent_signals(min(max(limit, 1), 100)), "retiring_90d": soon or 0, "upcoming": upcoming}
