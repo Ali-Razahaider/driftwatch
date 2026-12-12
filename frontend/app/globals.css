@@ -1,23 +1,24 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #f5f6f8;
-  --color-panel: #ffffff;
-  --color-ink: #0f1419;
-  --color-ink-2: #48525e;
-  --color-ink-3: #8a94a2;
-  --color-line: #e3e7ec;
-  --color-line-2: #eef1f4;
-  --color-stage: #10151b;
-  --color-stage-2: #171e26;
-  --color-stage-line: #26303b;
-  --color-fuse: #ff5a1f;
-  --color-fuse-tint: #fff0e9;
-  --color-red: #e5372a;
+  --color-bg: #f6f6f3;
+  --color-panel: #fdfdfc;
+  --color-ink: #0c0d0f;
+  --color-ink-2: #53575e;
+  --color-ink-3: #8a8e95;
+  --color-line: #e3e3de;
+  --color-line-2: #eeeeea;
+  --color-stage: #0c0d0f;
+  --color-stage-2: #141518;
+  --color-stage-line: #24262b;
+  --color-fuse: #f04a12;
+  --color-fuse-tint: #fff0e8;
+  --color-mark: #ffe14d;
+  --color-red: #e0352b;
   --color-red-tint: #fdeeec;
-  --color-orange: #d9660b;
-  --color-orange-tint: #fdf2e6;
-  --color-violet: #6e56cf;
+  --color-orange: #c86a00;
+  --color-orange-tint: #fdf3e3;
+  --color-violet: #6b52d1;
   --color-violet-tint: #f1eefc;
   --color-green: #12805c;
   --color-green-tint: #e6f5ee;
@@ -26,12 +27,15 @@
   --color-amber: #f5b83d;
 
   --font-sans: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-display-face), var(--font-ui), sans-serif;
+  --font-display: var(--font-ui), ui-sans-serif, sans-serif;
   --font-mono: var(--font-code), ui-monospace, SFMono-Regular, monospace;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @layer base {
 html {
+  scroll-behavior: smooth;
   background: var(--color-bg);
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
@@ -44,7 +48,7 @@ body {
 }
 
 ::selection {
-  background: #ffd9c7;
+  background: var(--color-mark);
 }
 
 :focus-visible {
@@ -56,9 +60,34 @@ body {
 
 .display {
   font-family: var(--font-display);
-  font-optical-sizing: auto;
-  letter-spacing: -0.035em;
-  line-height: 0.98;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 0.96;
+}
+
+/* highlighter: the inspector's mark on flagged code */
+.mark-sweep {
+  background-image: linear-gradient(var(--color-mark), var(--color-mark));
+  background-repeat: no-repeat;
+  background-size: 0% 100%;
+  border-radius: 3px;
+  transition: background-size 700ms var(--ease-out);
+}
+.mark-sweep.on {
+  background-size: 100% 100%;
+}
+.mark-sweep.red { background-image: linear-gradient(rgba(224, 53, 43, 0.28), rgba(224, 53, 43, 0.28)); }
+.mark-sweep.amber { background-image: linear-gradient(rgba(255, 196, 0, 0.32), rgba(255, 196, 0, 0.32)); }
+.mark-sweep.violet { background-image: linear-gradient(rgba(140, 115, 255, 0.32), rgba(140, 115, 255, 0.32)); }
+
+.rise {
+  animation: rise 800ms var(--ease-out) both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
 }
 
 /* ------------------------------------------------------------ the fuse (hero) — the one orchestrated moment */
@@ -134,7 +163,7 @@ body {
 
 /* ------------------------------------------------------------ live agent feed */
 .feed-line {
-  animation: feed-in 260ms ease-out both;
+  animation: feed-in 420ms var(--ease-out) both;
 }
 
 @keyframes feed-in {
@@ -180,6 +209,8 @@ body {
 .md strong { font-weight: 650; }
 
 @media (prefers-reduced-motion: reduce) {
+  .mark-sweep { transition: none; }
+  .rise { animation: none !important; }
   .fuse-burn, .spark, .hit-line, .stamp-in, .feed-line, .pulse-dot {
     animation: none !important;
   }

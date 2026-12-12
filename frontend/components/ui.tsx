@@ -3,21 +3,27 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
+import { BRAND } from "@/lib/brand";
 
 export function cx(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ");
 }
 
+export function Mark({ className, dark = false }: { className?: string; dark?: boolean }) {
+  return (
+    <svg viewBox="0 0 32 32" className={cx("h-7 w-7", className)} aria-hidden>
+      <rect x="1" y="1" width="30" height="30" rx="8.5" fill={dark ? "#fdfdfc" : "#0c0d0f"} />
+      <path d="M12.2 10.2 7.4 16l4.8 5.8M19.8 10.2 24.6 16l-4.8 5.8" fill="none" stroke={dark ? "#0c0d0f" : "#fdfdfc"} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="16" cy="16" r="2.7" fill="#ffe14d" />
+    </svg>
+  );
+}
+
 export function Logo({ className, dark = false }: { className?: string; dark?: boolean }) {
   return (
     <span className={cx("inline-flex items-center gap-2", className)}>
-      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden>
-        <rect x="1" y="1" width="30" height="30" rx="9" fill={dark ? "#ffffff" : "#0f1419"} />
-        <path d="M8 22c3-0.5 5-2.5 6.2-5.4S17.6 11 21.5 10.3" fill="none" stroke={dark ? "#0f1419" : "#ffffff"} strokeWidth="2.2" strokeLinecap="round" strokeDasharray="2.6 3" />
-        <circle cx="22.6" cy="10.1" r="3.1" fill="#ff5a1f" />
-        <circle cx="22.6" cy="10.1" r="1.3" fill="#ffd2bf" />
-      </svg>
-      <span className={cx("display text-[19px] font-semibold tracking-[-0.03em]", dark ? "text-white" : "text-ink")}>defuse</span>
+      <Mark dark={dark} />
+      <span className={cx("text-[18px] font-semibold tracking-[-0.04em]", dark ? "text-white" : "text-ink")}>{BRAND.wordmark}</span>
     </span>
   );
 }
@@ -83,6 +89,12 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "error" | 
 }
 
 export const STATE_META: Record<string, { label: string; cls: string; hint: string }> = {
+  rejected: { label: "Rejected by the model", cls: "bg-red-tint text-red border-red/20", hint: "The model returns a 400 error for this request." },
+  ignored: { label: "Silently ignored", cls: "bg-orange-tint text-orange border-orange/20", hint: "The request succeeds, but this setting no longer does anything." },
+  shape: { label: "Response changed", cls: "bg-orange-tint text-orange border-orange/20", hint: "Your code reads the response in a way the new model breaks." },
+  replaced: { label: "Parameter replaced", cls: "bg-violet-tint text-violet border-violet/20", hint: "Still accepted for now; the vendor has a replacement." },
+  upgrade: { label: "Breaks on SDK upgrade", cls: "bg-violet-tint text-violet border-violet/20", hint: "Rejected once you upgrade to the vendor's new SDK version." },
+  conditional: { label: "Breaks on model switch", cls: "bg-violet-tint text-violet border-violet/20", hint: "Fine today; rejected the moment a newer model is configured." },
   exploded: { label: "Already broken", cls: "bg-red-tint text-red border-red/20", hint: "The vendor has shut this down. Calls fail." },
   rerouted: { label: "Silently rerouted", cls: "bg-violet-tint text-violet border-violet/20", hint: "Retired; requests are quietly served by a different model." },
   unsupported: { label: "Past end of support", cls: "bg-orange-tint text-orange border-orange/20", hint: "Still runs, but gets no security patches and will be blocked." },
@@ -113,7 +125,22 @@ export function SiteHeader() {
         <Link href="/" aria-label="Defuse home">
           <Logo />
         </Link>
-        {path !== "/" && (
+        {path === "/" ? (
+          <nav className="flex items-center gap-1 text-sm">
+            {[
+              ["#how", "How it works"],
+              ["#agent", "Agent"],
+              ["#faq", "FAQ"],
+            ].map(([h, l]) => (
+              <a key={h} href={h} className="hidden rounded-full px-3 py-1.5 font-medium text-ink-2 hover:bg-line-2 hover:text-ink sm:inline">
+                {l}
+              </a>
+            ))}
+            <a href="#top" onClick={() => setTimeout(() => document.getElementById("repo")?.focus(), 400)} className="ml-1 rounded-full bg-ink px-4 py-2 font-semibold text-white hover:bg-[#25303b]">
+              Scan a repo
+            </a>
+          </nav>
+        ) : (
           <Link href="/" className="rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-[#25303b]">
             New scan
           </Link>

@@ -51,6 +51,12 @@ export type Finding = {
     vulns?: Vuln[];
     advisory_severity?: string;
     scope_note?: string;
+    param?: string;
+    models?: string[];
+    effect?: string;
+    rule?: string;
+    replacement?: string;
+    sdk_version?: string | null;
   };
 };
 
@@ -69,6 +75,9 @@ export type Summary = {
   vulnerable_packages?: number;
   exploited?: number;
   reachable?: number;
+  rejected?: number;
+  ignored?: number;
+  contracts?: number;
   imported?: number;
   not_reachable?: number;
 };
