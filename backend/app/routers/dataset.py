@@ -1,11 +1,15 @@
 from datetime import date, datetime, timezone
 
+from html import escape
+
 from fastapi import APIRouter, Depends
+from fastapi.responses import Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Deprecation, Source
+from app.config import settings
+from app.models import Deprecation, DeprecationChange, Source
 
 router = APIRouter(prefix="/api", tags=["dataset"])
 
@@ -67,3 +71,33 @@ def sources(db: Session = Depends(get_db)) -> list[dict]:
 def state_of_the_stack() -> dict:
     from app.tasks.report import aggregate
     return aggregate()
+
+
+def _changes(db: Session, limit: int) -> list[dict]:
+    rows = db.scalars(select(DeprecationChange).order_by(DeprecationChange.id.desc()).limit(min(limit, 200))).all()
+    return [{"platform": c.platform, "identifier": c.identifier, "change": c.change, "old": c.old_value, "new": c.new_value,
+             "source_url": c.source_url, "ts": c.ts.isoformat()} for c in rows]
+
+
+@router.get("/retirements/changes")
+def changes(limit: int = 30, db: Session = Depends(get_db)) -> list[dict]:
+    return _changes(db, limit)
+
+
+@router.get("/retirements/feed.xml")
+def feed(db: Session = Depends(get_db)) -> Response:
+    items = []
+    for c in _changes(db, 50):
+        if c["change"] == "added":
+            title = f"{c['identifier']} ({c['platform']}) retires {c['new'] or 'soon'}"
+        elif c["change"] == "date_changed":
+            title = f"{c['identifier']} ({c['platform']}) shutdown moved from {c['old'] or 'unset'} to {c['new']}"
+        else:
+            title = f"{c['identifier']} ({c['platform']}) is now {c['new']}"
+        items.append(f"<item><title>{escape(title)}</title><link>{escape(c['source_url'])}</link>"
+                     f"<guid isPermaLink=\"false\">{escape(c['platform'] + ':' + c['identifier'] + ':' + c['ts'])}</guid>"
+                     f"<pubDate>{escape(c['ts'])}</pubDate></item>")
+    xml = (f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Defuse: API retirements</title>'
+           f"<link>{escape(settings.app_url)}/retirements</link><description>New and changed retirements of AI models, runtimes "
+           f"and CI actions, read daily from vendor pages.</description>{''.join(items)}</channel></rss>")
+    return Response(xml, media_type="application/rss+xml")
