@@ -59,3 +59,13 @@ def test_states():
     assert state_of(dep("a", shutdown="2026-01-01", behavior="reroute"), TODAY, 365) == "rerouted"
     assert state_of(dep("a", shutdown="2027-02-01"), TODAY, 365) == "ticking"
     assert state_of(dep("a", shutdown="2029-02-01"), TODAY, 365) is None
+
+
+def test_live_replacement_chain():
+    from app.scanner.breaks import live_replacement
+    info = {"llama3-70b-8192": (date(2025, 8, 30), "llama-3.3-70b-versatile"),
+            "llama-3.3-70b-versatile": (date(2026, 8, 16), "openai/gpt-oss-120b or qwen/qwen3.6-27b"),
+            "qwen/qwen3.6-27b": (date(2026, 9, 14), "qwen/qwen3.8-27b")}
+    target, hops = live_replacement("llama-3.3-70b-versatile", info, TODAY, skip={"llama3-70b-8192"})
+    assert target == "openai/gpt-oss-120b" and hops == ["llama-3.3-70b-versatile"]
+    assert live_replacement("gpt-9-turbo", {}, TODAY) == ("gpt-9-turbo", [])
