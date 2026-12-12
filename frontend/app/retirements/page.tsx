@@ -1,11 +1,12 @@
 "use client";
 
-import { ExternalLink, Search } from "lucide-react";
+import { ExternalLink, Rss, Search } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { DeparturesBoard } from "@/components/Board";
 import { cx, Spinner } from "@/components/ui";
 import { api, cleanQuote, daysUntil, departureStatus, fmtDate, PLATFORM_LABEL, type Retirement } from "@/lib/api";
 
+type Change = { platform: string; identifier: string; change: string; old: string; new: string; source_url: string; ts: string };
 type Stats = { total: number; upcoming: number; platforms: { platform: string; count: number }[]; next: Retirement[]; sources: number; last_refresh: string | null };
 
 export default function RetirementsPage() {
@@ -15,11 +16,13 @@ export default function RetirementsPage() {
   const [platform, setPlatform] = useState("");
   const [windowSel, setWindowSel] = useState<"upcoming" | "past" | "all">("upcoming");
   const [open, setOpen] = useState<string | null>(null);
+  const [changes, setChanges] = useState<Change[]>([]);
 
   useEffect(() => {
     document.title = "Retirements · Defuse";
     api<Retirement[]>("/api/retirements?limit=1000").then(setAll).catch(() => setAll([]));
     api<Stats>("/api/retirements/stats").then(setStats).catch(() => {});
+    api<Change[]>("/api/retirements/changes?limit=8").then(setChanges).catch(() => {});
   }, []);
 
   const rows = useMemo(() => {
@@ -63,7 +66,30 @@ export default function RetirementsPage() {
               ))}
             </dl>
           )}
-          {stats?.last_refresh && <p className="mt-3 text-xs text-ink-3">Last checked {fmtDate(stats.last_refresh, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} UTC</p>}
+          {stats?.last_refresh && (
+            <p className="mt-3 flex flex-wrap items-center gap-x-3 text-xs text-ink-3">
+              <span>Last checked {fmtDate(stats.last_refresh, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} UTC</span>
+              <a href="/api/retirements/feed.xml" className="inline-flex items-center gap-1 font-semibold text-blue hover:underline">
+                <Rss className="h-3 w-3" /> RSS feed of changes
+              </a>
+            </p>
+          )}
+          <div className="mt-6 max-w-md">
+            <h2 className="text-sm font-semibold">Recently changed</h2>
+            {changes.length === 0 ? (
+              <p className="mt-1 text-sm text-ink-3">No vendor changes since the last check. New retirements and moved dates show up here and in the feed.</p>
+            ) : (
+              <ul className="mt-2 space-y-1.5 text-sm">
+                {changes.map((c) => (
+                  <li key={c.platform + c.identifier + c.ts} className="text-ink-2">
+                    <code className="font-mono text-[12.5px] text-ink">{c.identifier}</code>{" "}
+                    {c.change === "added" ? `retires ${fmtDate(c.new)}` : c.change === "date_changed" ? `moved ${fmtDate(c.old)} → ${fmtDate(c.new)}` : `now ${c.new}`}
+                    <span className="text-ink-3"> · {PLATFORM_LABEL[c.platform] || c.platform}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
         {stats ? <div className="min-w-0"><DeparturesBoard rows={stats.next.slice(0, 6)} title="Next departures" compact /></div> : <div className="board h-72 animate-pulse" />}
       </div>
