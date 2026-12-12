@@ -87,6 +87,7 @@ export type Scan = {
   findings?: Finding[];
   previous_scan?: { id: string; finished_at: string | null; grade?: string } | null;
   diff?: { new: number; resolved: number };
+  queue_ahead?: number;
 };
 
 export type Retirement = {
@@ -148,6 +149,8 @@ export const PLATFORM_LABEL: Record<string, string> = {
   "aws-bedrock": "Bedrock",
   "aws-lambda": "AWS Lambda",
   "github-actions": "GitHub Actions",
+  python: "Python",
+  nodejs: "Node.js",
 };
 
 export function daysUntil(iso: string | null): number | null {

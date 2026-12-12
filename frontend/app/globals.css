@@ -1,33 +1,36 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #eef1f3;
+  --color-bg: #f5f6f8;
   --color-panel: #ffffff;
-  --color-ink: #121821;
-  --color-ink-2: #465262;
-  --color-ink-3: #7f8a99;
-  --color-line: #d9dee5;
-  --color-line-2: #e8ecf0;
-  --color-board: #15181d;
-  --color-flap: #22262d;
-  --color-flap-2: #1b1e24;
-  --color-amber: #f5b83d;
-  --color-red: #d92d20;
-  --color-red-tint: #fdecea;
+  --color-ink: #0f1419;
+  --color-ink-2: #48525e;
+  --color-ink-3: #8a94a2;
+  --color-line: #e3e7ec;
+  --color-line-2: #eef1f4;
+  --color-stage: #10151b;
+  --color-stage-2: #171e26;
+  --color-stage-line: #26303b;
+  --color-fuse: #ff5a1f;
+  --color-fuse-tint: #fff0e9;
+  --color-red: #e5372a;
+  --color-red-tint: #fdeeec;
   --color-orange: #d9660b;
-  --color-orange-tint: #fdf0e3;
+  --color-orange-tint: #fdf2e6;
   --color-violet: #6e56cf;
-  --color-violet-tint: #f0edfb;
+  --color-violet-tint: #f1eefc;
   --color-green: #12805c;
-  --color-green-tint: #e4f4ed;
-  --color-blue: #1f5bd8;
-  --color-blue-tint: #e8effc;
+  --color-green-tint: #e6f5ee;
+  --color-blue: #2457d6;
+  --color-blue-tint: #eaf0fd;
+  --color-amber: #f5b83d;
 
-  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
-  --font-board: var(--font-barlow), var(--font-plex-sans), sans-serif;
+  --font-sans: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-face), var(--font-ui), sans-serif;
+  --font-mono: var(--font-code), ui-monospace, SFMono-Regular, monospace;
 }
 
+@layer base {
 html {
   background: var(--color-bg);
   color: var(--color-ink);
@@ -37,77 +40,99 @@ html {
 
 body {
   font-family: var(--font-sans);
-  font-feature-settings: "tnum" 1;
+  font-feature-settings: "tnum" 1, "cv11" 1;
 }
 
 ::selection {
-  background: #ffe2a3;
+  background: #ffd9c7;
 }
 
 :focus-visible {
   outline: 2px solid var(--color-blue);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 6px;
+}
 }
 
-/* ------------------------------------------------------------ split-flap board
-   The one loud element. Retirements are "departures"; each cell flips in once on load. */
-.board {
-  background: var(--color-board);
-  border-radius: 14px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.2);
+.display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
 }
 
-.flaps {
-  display: inline-flex;
-  gap: 2px;
+/* ------------------------------------------------------------ the fuse (hero) — the one orchestrated moment */
+.fuse-track {
+  stroke-dasharray: 3 5;
 }
 
-.flap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 0.78em;
-  height: 1.28em;
-  background: linear-gradient(to bottom, var(--color-flap) 0 49.5%, #0d0f12 49.5% 50.5%, var(--color-flap-2) 50.5% 100%);
-  border-radius: 3px;
-  color: var(--color-amber);
-  font-family: var(--font-board);
-  font-weight: 600;
-  line-height: 1;
-  text-transform: uppercase;
-  overflow: hidden;
+.fuse-burn {
+  stroke-dasharray: 600;
+  stroke-dashoffset: 600;
+  animation: burn 2.4s cubic-bezier(0.55, 0.1, 0.45, 1) 0.5s forwards;
 }
 
-.flap.blank {
-  color: transparent;
-}
-
-.flap-in {
-  animation: flap-in 520ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
-  animation-delay: calc(var(--i, 0) * 14ms + var(--row, 0) * 70ms);
-}
-
-@keyframes flap-in {
-  0% {
-    transform: rotateX(90deg);
-    color: transparent;
+@keyframes burn {
+  to {
+    stroke-dashoffset: 0;
   }
-  55% {
-    transform: rotateX(-12deg);
+}
+
+.spark {
+  offset-rotate: 0deg;
+  animation: spark-move 2.4s cubic-bezier(0.55, 0.1, 0.45, 1) 0.5s forwards, flicker 0.18s steps(2) infinite;
+  opacity: 0;
+}
+
+@keyframes spark-move {
+  0% {
+    offset-distance: 0%;
+    opacity: 1;
+  }
+  97% {
+    opacity: 1;
   }
   100% {
-    transform: rotateX(0);
+    offset-distance: 100%;
+    opacity: 0;
   }
 }
 
-.status-departed .flap { color: #ff6b5e; }
-.status-final .flap { color: #ff9b42; }
-.status-boarding .flap { color: var(--color-amber); }
-.status-scheduled .flap { color: #8fd3a8; }
+@keyframes flicker {
+  50% {
+    transform: scale(1.25);
+  }
+}
 
-/* ------------------------------------------------------------ agent feed */
+.hit-line {
+  animation: hit 0.5s ease-out 2.85s both;
+}
+
+@keyframes hit {
+  from {
+    background-color: transparent;
+  }
+  to {
+    background-color: rgba(229, 55, 42, 0.16);
+  }
+}
+
+.stamp-in {
+  animation: stamp 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) 3s both;
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.35) rotate(-4deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(-2deg);
+  }
+}
+
+/* ------------------------------------------------------------ live agent feed */
 .feed-line {
   animation: feed-in 260ms ease-out both;
 }
@@ -129,33 +154,35 @@ body {
   }
 }
 
-/* ------------------------------------------------------------ markdown (copilot) */
+/* ------------------------------------------------------------ markdown (copilot, docs) */
 .md > * + * {
-  margin-top: 0.7em;
+  margin-top: 0.75em;
 }
 .md h1, .md h2, .md h3 {
   font-weight: 650;
   letter-spacing: -0.01em;
-  margin-top: 1.1em;
+  margin-top: 1.2em;
 }
 .md h1 { font-size: 1.2em; }
 .md h2 { font-size: 1.1em; }
 .md h3 { font-size: 1em; }
 .md ul { list-style: disc; padding-left: 1.3em; }
 .md ol { list-style: decimal; padding-left: 1.4em; }
-.md li + li { margin-top: 0.25em; }
+.md li + li { margin-top: 0.3em; }
 .md a { color: var(--color-blue); text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
-.md code { font-family: var(--font-mono); font-size: 0.88em; background: var(--color-line-2); padding: 0.1em 0.35em; border-radius: 4px; }
-.md pre { background: var(--color-board); color: #e6e9ee; padding: 0.9em 1em; border-radius: 10px; overflow-x: auto; font-size: 0.85em; }
+.md code { font-family: var(--font-mono); font-size: 0.86em; background: var(--color-line-2); padding: 0.12em 0.38em; border-radius: 5px; }
+.md pre { background: var(--color-stage); color: #e6e9ee; padding: 0.95em 1.1em; border-radius: 12px; overflow-x: auto; font-size: 0.85em; }
 .md pre code { background: none; padding: 0; color: inherit; }
-.md table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
-.md th, .md td { border-bottom: 1px solid var(--color-line); padding: 0.4em 0.5em; text-align: left; vertical-align: top; }
+.md table { width: 100%; border-collapse: collapse; font-size: 0.93em; }
+.md th, .md td { border-bottom: 1px solid var(--color-line); padding: 0.45em 0.55em; text-align: left; vertical-align: top; }
 .md th { font-weight: 600; color: var(--color-ink-2); }
 .md blockquote { border-left: 3px solid var(--color-line); padding-left: 0.9em; color: var(--color-ink-2); }
 .md strong { font-weight: 650; }
 
 @media (prefers-reduced-motion: reduce) {
-  .flap-in, .feed-line, .pulse-dot {
+  .fuse-burn, .spark, .hit-line, .stamp-in, .feed-line, .pulse-dot {
     animation: none !important;
   }
+  .fuse-burn { stroke-dashoffset: 0; }
+  .hit-line { background-color: rgba(229, 55, 42, 0.16); }
 }

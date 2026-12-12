@@ -52,19 +52,19 @@ export function AgentDesk({ events, failed }: { events: ScanEvent[]; failed?: bo
   }, [events.length]);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <ol className="rounded-xl border border-line bg-panel p-2">
+    <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <ol className="rounded-2xl bg-panel p-2 shadow-[0_0_0_1px_var(--color-line)]">
         {AGENTS.map((a) => {
           const isDone = doneAgents.has(a.key) || (a.key === "Verdict" && seen.has("Verdict"));
           const isActive = !isDone && a.key === lastAgent && !failed;
           const errored = failed && a.key === lastAgent;
           return (
-            <li key={a.key} className={cx("flex items-start gap-3 rounded-lg px-3 py-2.5", isActive && "bg-bg")}>
+            <li key={a.key} className={cx("flex items-start gap-3 rounded-xl px-3 py-2.5", isActive && "bg-fuse-tint")}>
               <span
                 className={cx(
                   "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
                   isDone && "border-green bg-green text-white",
-                  isActive && "border-ink",
+                  isActive && "border-fuse text-fuse",
                   errored && "border-red bg-red text-white",
                   !isDone && !isActive && !errored && "border-line",
                 )}
@@ -79,16 +79,16 @@ export function AgentDesk({ events, failed }: { events: ScanEvent[]; failed?: bo
           );
         })}
       </ol>
-      <div ref={feedRef} className="board max-h-[420px] min-h-[260px] overflow-y-auto p-4 font-mono text-[13px] leading-relaxed">
+      <div ref={feedRef} className="max-h-[440px] min-h-[280px] overflow-y-auto rounded-2xl bg-stage p-5 font-mono text-[13px] leading-relaxed ring-1 ring-stage-line">
         {events.length === 0 && (
           <div className="flex items-center gap-2 text-[#8b93a1]">
-            <span className="pulse-dot h-2 w-2 rounded-full bg-amber" /> Waiting for a worker…
+            <span className="pulse-dot h-2 w-2 rounded-full bg-fuse" /> Waiting for a worker…
           </div>
         )}
         {events.map((e) => (
           <div key={e.id} className="feed-line flex gap-3 py-0.5">
             <span className="w-[5.5rem] shrink-0 text-[#6f7886]">{e.agent}</span>
-            <span className={cx(e.level === "error" ? "text-[#ff6b5e]" : e.level === "warn" ? "text-amber" : e.level === "success" ? "text-[#8fd3a8]" : "text-[#d5dae1]")}>
+            <span className={cx(e.level === "error" ? "text-[#ff6b5e]" : e.level === "warn" ? "text-[#ffb08a]" : e.level === "success" ? "text-[#8fd3a8]" : "text-[#d5dae1]")}>
               {e.message}
             </span>
           </div>

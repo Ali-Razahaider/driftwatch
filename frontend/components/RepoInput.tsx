@@ -37,11 +37,11 @@ export function RepoInput({ size = "lg", autoFocus = false, showExamples = true 
           go(value);
         }}
         className={cx(
-          "flex items-center gap-2 rounded-xl border border-line bg-panel p-1.5 shadow-[0_1px_2px_rgba(18,24,33,.05)] focus-within:border-ink-3",
+          "flex items-center gap-2 rounded-full bg-panel p-1.5 shadow-[0_0_0_1px_var(--color-line),0_12px_32px_-16px_rgba(15,20,25,.25)] transition-shadow focus-within:shadow-[0_0_0_2px_var(--color-ink),0_12px_32px_-16px_rgba(15,20,25,.25)]",
           size === "lg" && "sm:p-2",
         )}
       >
-        <span className="hidden pl-2.5 font-mono text-sm text-ink-3 sm:inline">github.com/</span>
+        <span className="hidden pl-4 font-mono text-sm text-ink-3 sm:inline">github.com/</span>
         <label htmlFor="repo" className="sr-only">
           GitHub repository
         </label>
@@ -53,15 +53,15 @@ export function RepoInput({ size = "lg", autoFocus = false, showExamples = true 
           autoComplete="off"
           spellCheck={false}
           placeholder="owner/repo"
-          className={cx("min-w-0 flex-1 bg-transparent px-2 font-mono outline-none placeholder:text-ink-3 sm:px-0", size === "lg" ? "py-2 text-[16px]" : "py-1.5 text-sm")}
+          className={cx("min-w-0 flex-1 bg-transparent pl-4 font-mono outline-none placeholder:text-ink-3 focus-visible:outline-none sm:pl-0", size === "lg" ? "py-2 text-[16px]" : "py-1.5 text-sm")}
         />
-        <Button type="submit" busy={busy} size={size === "lg" ? "lg" : "md"}>
+        <Button type="submit" variant="fuse" busy={busy} size={size === "lg" ? "lg" : "md"}>
           Scan repo
         </Button>
       </form>
-      {error && <p className="mt-2 text-sm text-red">{error}</p>}
+      {error && <p className="mt-2 px-4 text-sm text-red">{error}</p>}
       {showExamples && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-1 gap-y-1.5 text-sm text-ink-3">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 text-sm text-ink-3">
           <span className="mr-1">Try</span>
           {EXAMPLES.map((ex) => (
             <button
@@ -72,7 +72,7 @@ export function RepoInput({ size = "lg", autoFocus = false, showExamples = true 
                 setValue(ex);
                 go(ex);
               }}
-              className="rounded-md px-1.5 py-0.5 font-mono text-[13px] text-ink-2 underline decoration-line underline-offset-4 hover:bg-line-2 hover:text-ink"
+              className="rounded-full bg-panel px-2.5 py-1 font-mono text-[12.5px] text-ink-2 shadow-[0_0_0_1px_var(--color-line)] hover:text-ink hover:shadow-[0_0_0_1px_var(--color-ink-3)]"
             >
               {ex}
             </button>

@@ -8,27 +8,26 @@ export function cx(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ");
 }
 
-export function Logo({ className }: { className?: string }) {
+export function Logo({ className, dark = false }: { className?: string; dark?: boolean }) {
   return (
-    <span className={cx("inline-flex items-center gap-2 font-semibold tracking-tight text-ink", className)}>
+    <span className={cx("inline-flex items-center gap-2", className)}>
       <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden>
-        <rect x="2" y="2" width="28" height="28" rx="7" fill="#15181d" />
-        <rect x="7" y="9" width="8" height="14" rx="1.6" fill="#22262d" />
-        <rect x="17" y="9" width="8" height="14" rx="1.6" fill="#22262d" />
-        <path d="M7 16h18" stroke="#0d0f12" strokeWidth="1.2" />
-        <path d="M9.5 12.5h3M19.5 12.5h3" stroke="#f5b83d" strokeWidth="2" strokeLinecap="round" />
-        <path d="M9.5 19.5h3M19.5 19.5h3" stroke="#f5b83d" strokeWidth="2" strokeLinecap="round" opacity=".55" />
+        <rect x="1" y="1" width="30" height="30" rx="9" fill={dark ? "#ffffff" : "#0f1419"} />
+        <path d="M8 22c3-0.5 5-2.5 6.2-5.4S17.6 11 21.5 10.3" fill="none" stroke={dark ? "#0f1419" : "#ffffff"} strokeWidth="2.2" strokeLinecap="round" strokeDasharray="2.6 3" />
+        <circle cx="22.6" cy="10.1" r="3.1" fill="#ff5a1f" />
+        <circle cx="22.6" cy="10.1" r="1.3" fill="#ffd2bf" />
       </svg>
-      <span className="hidden text-[17px] min-[400px]:inline">Defuse</span>
+      <span className={cx("display text-[19px] font-semibold tracking-[-0.03em]", dark ? "text-white" : "text-ink")}>defuse</span>
     </span>
   );
 }
 
-type ButtonProps = ComponentProps<"button"> & { variant?: "primary" | "secondary" | "ghost"; busy?: boolean; size?: "md" | "lg" };
+type ButtonProps = ComponentProps<"button"> & { variant?: "primary" | "fuse" | "secondary" | "ghost"; busy?: boolean; size?: "md" | "lg" };
 
 const BUTTON = {
-  primary: "bg-ink text-white hover:bg-[#232c38] disabled:bg-ink-3",
-  secondary: "bg-panel text-ink border border-line hover:border-ink-3",
+  primary: "bg-ink text-white hover:bg-[#25303b] disabled:bg-ink-3 shadow-[0_1px_0_rgba(255,255,255,.12)_inset,0_1px_2px_rgba(15,20,25,.2)]",
+  fuse: "bg-fuse text-white hover:bg-[#f04d12] disabled:bg-ink-3 shadow-[0_1px_0_rgba(255,255,255,.25)_inset,0_1px_2px_rgba(15,20,25,.15)]",
+  secondary: "bg-panel text-ink ring-1 ring-line hover:ring-ink-3",
   ghost: "text-ink-2 hover:text-ink hover:bg-line-2",
 };
 
@@ -38,8 +37,8 @@ export function Button({ variant = "primary", size = "md", busy, className, chil
       {...rest}
       disabled={disabled || busy}
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:cursor-not-allowed",
-        size === "lg" ? "px-5 py-3 text-[15px]" : "px-3.5 py-2 text-sm",
+        "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors disabled:cursor-not-allowed",
+        size === "lg" ? "px-6 py-3 text-[15px]" : "px-4 py-2 text-sm",
         BUTTON[variant],
         className,
       )}
@@ -51,7 +50,7 @@ export function Button({ variant = "primary", size = "md", busy, className, chil
 }
 
 export function ButtonLink({ href, variant = "primary", className, children, external }: { href: string; variant?: keyof typeof BUTTON; className?: string; children: ReactNode; external?: boolean }) {
-  const cls = cx("inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors", BUTTON[variant], className);
+  const cls = cx("inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors", BUTTON[variant], className);
   if (external)
     return (
       <a href={href} target="_blank" rel="noreferrer" className={cls}>
@@ -80,7 +79,7 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "error" | 
     error: "border-red/25 bg-red-tint text-red",
     success: "border-green/25 bg-green-tint text-green",
   };
-  return <div className={cx("rounded-lg border px-4 py-3 text-sm", tones[tone])}>{children}</div>;
+  return <div className={cx("rounded-xl border px-4 py-3 text-sm", tones[tone])}>{children}</div>;
 }
 
 export const STATE_META: Record<string, { label: string; cls: string; hint: string }> = {
@@ -100,42 +99,25 @@ export const STATE_META: Record<string, { label: string; cls: string; hint: stri
 export function StateChip({ state, className }: { state: string; className?: string }) {
   const m = STATE_META[state] || { label: state, cls: "bg-line-2 text-ink-2 border-line", hint: "" };
   return (
-    <span title={m.hint} className={cx("inline-flex items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-semibold", m.cls, className)}>
+    <span title={m.hint} className={cx("inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold", m.cls, className)}>
       {m.label}
     </span>
   );
 }
 
-const NAV = [
-  { href: "/", label: "Scan" },
-  { href: "/retirements", label: "Retirements" },
-  { href: "/report", label: "Report" },
-  { href: "/copilot", label: "Copilot" },
-  { href: "/developers", label: "API" },
-];
-
 export function SiteHeader() {
   const path = usePathname();
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+    <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 rounded-full bg-panel/85 pr-1.5 pl-4 shadow-[0_0_0_1px_var(--color-line),0_8px_24px_-12px_rgba(15,20,25,.18)] backdrop-blur-md sm:pl-5">
         <Link href="/" aria-label="Defuse home">
           <Logo />
         </Link>
-        <nav className="flex items-center gap-0.5 text-[13px] sm:gap-1 sm:text-sm">
-          {NAV.map((n) => {
-            const active = n.href === "/" ? path === "/" || path.startsWith("/scan") : path.startsWith(n.href);
-            return (
-              <Link
-                key={n.href}
-                href={n.href}
-                className={cx("rounded-md px-2 py-1.5 font-medium transition-colors sm:px-3", active ? "bg-panel text-ink shadow-[0_0_0_1px_var(--color-line)]" : "text-ink-2 hover:text-ink")}
-              >
-                {n.label}
-              </Link>
-            );
-          })}
-        </nav>
+        {path !== "/" && (
+          <Link href="/" className="rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-[#25303b]">
+            New scan
+          </Link>
+        )}
       </div>
     </header>
   );
@@ -143,13 +125,14 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   return (
-    <footer className="mt-24 border-t border-line">
-      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-ink-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <span>
-          Defuse reads vendor notices with <a className="text-ink-2 underline decoration-line underline-offset-2 hover:text-ink" href="https://www.olostep.com" target="_blank" rel="noreferrer">Olostep</a>. Vulnerability data from OSV.dev, CISA KEV and FIRST EPSS.
-        </span>
-        <span>Repos are read, never run.</span>
-      </div>
+    <footer className="mt-24 pb-10">
+      <p className="mx-auto max-w-6xl px-4 text-center text-[13px] text-ink-3 sm:px-6">
+        Defuse reads vendor notices with{" "}
+        <a className="text-ink-2 underline decoration-line underline-offset-2 hover:text-ink" href="https://www.olostep.com" target="_blank" rel="noreferrer">
+          Olostep
+        </a>{" "}
+        and checks dependencies against OSV.dev, CISA KEV and EPSS. Your code is read, never run.
+      </p>
     </footer>
   );
 }

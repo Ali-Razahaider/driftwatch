@@ -1,78 +1,56 @@
 "use client";
 
-import { departureStatus, PLATFORM_LABEL, type Retirement } from "@/lib/api";
+import { daysUntil, fmtDate, PLATFORM_LABEL, type Retirement } from "@/lib/api";
 import { cx } from "./ui";
 
-/** A row of split-flap cells. `width` pads/truncates so columns line up like a real board. */
-export function Flaps({ text, width, row = 0, className, animate = true }: { text: string; width: number; row?: number; className?: string; animate?: boolean }) {
-  const t = text.length > width ? text.slice(0, width - 1) + "…" : text.padEnd(width, " ");
+export function retirementName(r: Pick<Retirement, "identifier" | "kind" | "platform" | "vendor">) {
+  return r.kind === "language" ? `${PLATFORM_LABEL[r.platform] || r.vendor} ${r.identifier}` : r.identifier;
+}
+
+export function CountdownPill({ iso, behavior }: { iso: string | null; behavior?: string }) {
+  const d = daysUntil(iso);
+  if (d === null) return <span className="rounded-full bg-line-2 px-2.5 py-1 text-xs font-semibold text-ink-2">Deprecated</span>;
+  if (d <= 0)
+    return behavior === "reroute" ? (
+      <span className="rounded-full bg-violet-tint px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-violet">Rerouted</span>
+    ) : (
+      <span className="rounded-full bg-red-tint px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-red">Shut down</span>
+    );
   return (
-    <span className={cx("flaps", className)} aria-label={text}>
-      {Array.from(t).map((ch, i) => (
-        <span
-          key={i}
-          aria-hidden
-          className={cx("flap", ch === " " && "blank", animate && "flap-in")}
-          style={{ ["--i" as string]: i, ["--row" as string]: row }}
-        >
-          {ch === " " ? "·" : ch}
-        </span>
-      ))}
+    <span
+      className={cx(
+        "rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap tabular-nums",
+        d <= 30 ? "bg-fuse text-white" : d <= 90 ? "bg-orange-tint text-orange" : "bg-green-tint text-green",
+      )}
+    >
+      {d} day{d === 1 ? "" : "s"}
     </span>
   );
 }
 
-function shortDate(iso: string | null) {
-  if (!iso) return "TBA";
-  const d = new Date(iso + "T00:00:00Z");
-  return `${String(d.getUTCDate()).padStart(2, "0")} ${d.toLocaleString("en-GB", { month: "short", timeZone: "UTC" }).toUpperCase()} ${String(d.getUTCFullYear()).slice(2)}`;
-}
-
-export function DeparturesBoard({ rows, title = "Departures", subtitle, compact = false }: { rows: Retirement[]; title?: string; subtitle?: string; compact?: boolean }) {
-  const idW = compact ? 17 : 30;
+/** A clean list of upcoming/recent shutdowns. */
+export function DeparturesBoard({ rows, title, subtitle }: { rows: Retirement[]; title?: string; subtitle?: string; compact?: boolean }) {
   return (
-    <div className="board overflow-hidden p-4 sm:p-5">
-      <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
-        <div className="font-board text-xl font-semibold tracking-wide text-amber sm:text-2xl">{title}</div>
-        {subtitle && <div className="text-right text-xs text-[#8b93a1]">{subtitle}</div>}
-      </div>
-      <div className="overflow-x-auto">
-        <table className={cx("w-full border-separate border-spacing-y-1.5 font-board", compact ? "text-[12px] sm:text-[14px] xl:text-[15px]" : "text-[13px] sm:text-[17px]")}>
-          <thead>
-            <tr className="text-left text-[11px] font-medium tracking-wider text-[#8b93a1] sm:text-xs">
-              <th className={cx("px-1 pb-1 font-medium", compact && "hidden sm:table-cell")}>Date</th>
-              <th className="px-1 pb-1 font-medium">Model / runtime</th>
-              {!compact && <th className="hidden px-1 pb-1 font-medium md:table-cell">Vendor</th>}
-              <th className="px-1 pb-1 font-medium">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => {
-              const st = departureStatus(r);
-              return (
-                <tr key={r.platform + r.identifier} title={r.quote || undefined}>
-                  <td className={cx("px-1 align-middle", compact && "hidden sm:table-cell")}>
-                    <Flaps text={shortDate(r.shutdown_on)} width={9} row={i} />
-                  </td>
-                  <td className="px-1 align-middle">
-                    <Flaps text={r.identifier} width={idW} row={i} />
-                  </td>
-                  {!compact && (
-                    <td className="hidden px-1 align-middle md:table-cell">
-                      <Flaps text={PLATFORM_LABEL[r.platform] || r.vendor} width={11} row={i} />
-                    </td>
-                  )}
-                  <td className="px-1 align-middle">
-                    <span className={cx("flaps", st.cls)}>
-                      <Flaps text={st.label} width={10} row={i} className={st.cls} />
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+    <div className="overflow-hidden rounded-2xl bg-panel shadow-[0_0_0_1px_var(--color-line)]">
+      {(title || subtitle) && (
+        <div className="flex items-baseline justify-between gap-3 border-b border-line px-5 py-3.5">
+          {title && <h2 className="font-semibold">{title}</h2>}
+          {subtitle && <p className="text-right text-xs text-ink-3">{subtitle}</p>}
+        </div>
+      )}
+      <ul className="divide-y divide-line">
+        {rows.map((r) => (
+          <li key={r.platform + r.identifier} className="flex items-center justify-between gap-4 px-5 py-3">
+            <span className="min-w-0">
+              <code className="block truncate font-mono text-[13px]">{retirementName(r)}</code>
+              <span className="block text-xs text-ink-3">
+                {PLATFORM_LABEL[r.platform] || r.vendor} · {fmtDate(r.shutdown_on)}
+              </span>
+            </span>
+            <CountdownPill iso={r.shutdown_on} behavior={r.behavior} />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
