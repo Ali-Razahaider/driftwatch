@@ -72,9 +72,9 @@ def symbol_patterns(symbols: list[str]) -> list[tuple[str, re.Pattern]]:
 class CodeIndex:
     """Lazily reads prod source files once per ecosystem extension set."""
 
-    def __init__(self, root: Path, files: list[str]):
+    def __init__(self, root: Path, files: list[str], scopes: tuple[str, ...] = ("prod",)):
         self.root = root
-        self.files = [f for f in files if f.lower().endswith(CODE_EXT) and path_scope(f) == "prod"]
+        self.files = [f for f in files if f.lower().endswith(CODE_EXT) and path_scope(f) in scopes]
         self._text: dict[str, str] = {}
 
     def text(self, rel: str) -> str:

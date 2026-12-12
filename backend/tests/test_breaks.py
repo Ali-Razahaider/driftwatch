@@ -69,3 +69,38 @@ def test_live_replacement_chain():
     target, hops = live_replacement("llama-3.3-70b-versatile", info, TODAY, skip={"llama3-70b-8192"})
     assert target == "openai/gpt-oss-120b" and hops == ["llama-3.3-70b-versatile"]
     assert live_replacement("gpt-9-turbo", {}, TODAY) == ("gpt-9-turbo", [])
+
+
+def test_runtime_case_insensitive():
+    m = Matcher([dep("nodejs16.x", platform="aws-lambda", vendor="aws", kind="runtime", behavior="unsupported")], TODAY)
+    assert run(m, "serverless.yml", "  runtime: NodeJS16.x")
+    assert not run(m, "x.yml", "runtime: NodeJS")
+
+
+def test_catalog_files_are_not_hardcoded():
+    ids = [f"gpt-x-{i}0" for i in range(9)]
+    m = Matcher([dep(i) for i in ids], TODAY)
+    text = "\n".join(f'  {{"model": "{i}", "price": 1}},' for i in ids)
+    out = run(m, "models.json", text)
+    assert len(out) == 9
+    assert all(h.strength == "catalog" for f in out.values() for h in f.hits)
+    assert not any(f.hardcoded for f in out.values())
+
+
+def test_language_eol():
+    m = Matcher([dep("3.8", platform="python", vendor="python", kind="language", behavior="unsupported", shutdown="2024-10-07"),
+                 dep("16", platform="nodejs", vendor="nodejs", kind="language", behavior="unsupported", shutdown="2023-09-11")], TODAY)
+    assert run(m, "Dockerfile", "FROM python:3.8-slim AS base")
+    assert run(m, "backend/Dockerfile", "FROM docker.io/library/node:16-alpine")
+    assert not run(m, "Dockerfile", "FROM python:3.12-slim")
+    assert run(m, "docker-compose.yml", "    image: node:16")
+    assert run(m, ".nvmrc", "v16.20.0\n")
+    assert run(m, ".python-version", "3.8.18\n")
+    assert run(m, ".github/workflows/ci.yml", "          python-version: '3.8'")
+    assert not run(m, ".github/workflows/ci.yml", "          python-version: ${{ matrix.python }}")
+
+
+def test_language_horizon_is_shorter():
+    assert state_of(dep("22", kind="language", behavior="unsupported", shutdown="2027-04-30"), TODAY, 365) == "ticking"
+    assert state_of(dep("3.11", kind="language", behavior="unsupported", shutdown="2027-10-31"), TODAY, 365) is None
+    assert state_of(dep("3.10", kind="language", behavior="unsupported", shutdown="2026-10-01"), TODAY, 365) == "unsupported"

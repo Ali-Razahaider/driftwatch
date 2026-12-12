@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import tarfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -122,6 +123,7 @@ def fetch(ref: RepoRef, dest: Path) -> dict:
 
             def __init__(self, it):
                 self.it, self.buf, self.total = it, b"", 0
+                self.deadline = time.monotonic() + 240
 
             def read(self, n=-1):
                 while n < 0 or len(self.buf) < n:
@@ -130,6 +132,8 @@ def fetch(ref: RepoRef, dest: Path) -> dict:
                     except StopIteration:
                         break
                     self.total += len(chunk)
+                    if time.monotonic() > self.deadline:
+                        raise RepoError(f"Downloading {ref.full_name} from GitHub took too long. Very large repos are skipped for now.")
                     if self.total > max_bytes:
                         raise RepoError(f"{ref.full_name} is larger than {settings.max_repo_mb} MB; Defuse skips very large repos for now.")
                     self.buf += chunk

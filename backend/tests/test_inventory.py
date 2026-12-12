@@ -38,3 +38,12 @@ def test_go_ruby_php():
     assert ("rack", "2.2.3", False) in I.parse_gemfile_lock(gem) and ("nokogiri", "1.13.0", False) in I.parse_gemfile_lock(gem)
     comp = json.dumps({"packages": [{"name": "guzzlehttp/guzzle", "version": "v7.4.0"}], "packages-dev": []})
     assert I.parse_composer_lock(comp) == [("guzzlehttp/guzzle", "7.4.0", False)]
+
+
+def test_build_inventory_finds_requirement_dirs(tmp_path):
+    (tmp_path / "requirements").mkdir()
+    (tmp_path / "requirements" / "base.txt").write_text("django==3.2.0\n")
+    (tmp_path / "requirements.txt").write_text("flask==2.0.1\n")
+    pkgs, manis = I.build_inventory(tmp_path, ["requirements/base.txt", "requirements.txt"])
+    assert {p.name for p in pkgs} == {"django", "flask"}
+    assert all(p.scope == "prod" for p in pkgs)

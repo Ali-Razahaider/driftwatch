@@ -22,6 +22,11 @@ STRONG = re.compile(
     r"""|\(\s*(model|engine)\s*=\s*['"`]|\bmodel\s*:\s*['"`]|--model[= ]['"`]?""",
     re.I,
 )
+# language runtimes: Docker images (FROM / image:), CI setup actions, version files
+IMAGE_RE = re.compile(r"""(?:^\s*FROM\s+(?:--platform=\S+\s+)?|\bimage:\s*['"]?)(?:[\w.-]+/)*(node|python):v?(\d+(?:\.\d+)?)(?:[.\-@\s'"]|$)""", re.I)
+SETUP_RE = re.compile(r"""\b(node|python)-version:\s*['"]?v?(\d+(?:\.\d+)?)(?:\.x)?['"]?\s*(?:#.*)?$""")
+LANG_FILE_RE = re.compile(r"^v?(\d+)(?:\.[\dx]+)*\s*$")
+CATALOG_MIN_IDS = 8  # a file naming this many distinct retired models is a catalog/registry
 VERTEX_HINT = re.compile(r"vertex|aiplatform|VertexAI|vertexai|googleapis\.com/v1/projects", re.I)
 GEMINI_HINT = re.compile(r"generativelanguage|google\.genai|google-genai|@google/genai|GoogleGenerativeAI|genai\.|gemini", re.I)
 AZURE_HINT = re.compile(r"azure", re.I)
@@ -73,7 +78,8 @@ def state_of(dep: dict, today: date, horizon_days: int) -> str | None:
     if when:
         if when <= today:
             return {"reroute": "rerouted", "unsupported": "unsupported"}.get(dep.get("behavior") or "", "exploded")
-        if (when - today).days <= horizon_days:
+        horizon = min(horizon_days, 180) if dep.get("kind") == "language" else horizon_days
+        if (when - today).days <= horizon:
             return "ticking"
         return None
     if dep.get("status") == "shut_down":
@@ -88,6 +94,7 @@ class Matcher:
         self.by_ident: dict[str, list[dict]] = defaultdict(list)
         self.runtime_deps: list[dict] = []
         self.regex_deps: list[tuple[re.Pattern, dict]] = []
+        self.lang: dict[str, dict[str, dict]] = defaultdict(dict)  # platform -> cycle -> dep
         for d in deps:
             if not state_of(d, today, horizon_days):
                 continue
@@ -98,6 +105,8 @@ class Matcher:
                     pass
             elif d["kind"] == "runtime":
                 self.runtime_deps.append(d)
+            elif d["kind"] == "language":
+                self.lang[d["platform"]][d["identifier"]] = d
             else:
                 ident = d["identifier"].strip()
                 word_like = not any(ch.isdigit() for ch in ident) and not any(sep in ident for sep in "-/.:")
@@ -106,7 +115,7 @@ class Matcher:
         idents = sorted(self.by_ident, key=len, reverse=True)
         self.model_re = re.compile(r"""["'`](%s)["'`]""" % "|".join(re.escape(i) for i in idents)) if idents else None
         rt = {d["identifier"]: d for d in self.runtime_deps}
-        self.runtime_by_name = dict(rt)
+        self.runtime_by_name = {k.lower(): v for k, v in rt.items()}
         cdk = {}
         for ident, d in rt.items():
             c = _cdk_name(ident)
@@ -138,6 +147,51 @@ class Matcher:
         scope = path_scope(rel)
         if scope == "docs":
             return
+        local: dict[tuple, BreakFinding] = {}
+        self._scan_lines(rel, text, scope, local)
+        model_keys = {k for k, f in local.items() if f.dep.get("kind") == "model"}
+        catalog = len(model_keys) >= CATALOG_MIN_IDS
+        for key, f in local.items():
+            for h in f.hits:
+                if catalog and key in model_keys:
+                    h.strength = "catalog"  # a model list/registry, not code that calls the API
+                self._add(out, f.dep, h)
+
+    def _lang_hit(self, platform: str, version: str, rel: str, i: int, line: str, scope: str, out: dict) -> None:
+        parts = version.lstrip("v").split(".")
+        cycle = parts[0] if platform == "nodejs" else ".".join(parts[:2])
+        d = self.lang.get(platform, {}).get(cycle)
+        if d:
+            self._add(out, d, Hit(rel, i, line.strip()[:220], "hardcoded", scope))
+
+    def _scan_versions(self, rel: str, text: str, scope: str, out: dict) -> None:
+        name = rel.rsplit("/", 1)[-1].lower()
+        if name in (".nvmrc", ".node-version") and self.lang.get("nodejs"):
+            m = LANG_FILE_RE.match(text.strip())
+            if m:
+                self._lang_hit("nodejs", m.group(1), rel, 1, text.strip(), scope, out)
+            return
+        if name in (".python-version", "runtime.txt") and self.lang.get("python"):
+            m = re.match(r"^(?:python-)?(3\.\d+)(?:\.\d+)?\s*$", text.strip())
+            if m:
+                self._lang_hit("python", m.group(1), rel, 1, text.strip(), scope, out)
+            return
+        is_docker = name.startswith("dockerfile") or name.endswith(".dockerfile") or name.endswith((".yml", ".yaml"))
+        if not is_docker:
+            return
+        for i, line in enumerate(text.splitlines(), 1):
+            if len(line) > 500 or is_comment(line):
+                continue
+            for m in IMAGE_RE.finditer(line):
+                platform = "nodejs" if m.group(1) == "node" else "python"
+                self._lang_hit(platform, m.group(2), rel, i, line, scope, out)
+            m = SETUP_RE.search(line)
+            if m:
+                self._lang_hit("nodejs" if m.group(1) == "node" else "python", m.group(2), rel, i, line, scope, out)
+
+    def _scan_lines(self, rel: str, text: str, scope: str, out: dict) -> None:
+        if self.lang:
+            self._scan_versions(rel, text, scope, out)
         is_workflow = rel.startswith(".github/workflows/") and rel.endswith((".yml", ".yaml"))
         file_ctx_vertex = bool(VERTEX_HINT.search(text))
         text_low = text.lower()
@@ -164,7 +218,9 @@ class Matcher:
                     self._add(out, d, Hit(rel, i, line.strip()[:220], strength, scope))
             if self.runtime_re and "untime" in line:
                 for m in self.runtime_re.finditer(line):
-                    d = self.runtime_by_name[m.group(1)]
+                    d = self.runtime_by_name.get(m.group(1).lower())
+                    if not d:
+                        continue
                     self._add(out, d, Hit(rel, i, line.strip()[:220], "hardcoded", scope))
             if self.cdk_re and "Runtime." in line:
                 for m in self.cdk_re.finditer(line):

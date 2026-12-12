@@ -232,7 +232,7 @@ def build_inventory(root: Path, files: list[str]) -> tuple[list[Package], list[d
     for rel in files:
         base = rel.rsplit("/", 1)[-1]
         eco_parser = PARSERS.get(base)
-        if not eco_parser and REQ_RE.match(base if "/" not in rel else rel.split("/")[-1]):
+        if not eco_parser and (REQ_RE.match(base) or re.search(r"(^|/)requirements/[^/]+\.(txt|in)$", rel, re.I)):
             eco_parser = ("PyPI", parse_requirements)
         if not eco_parser:
             continue
