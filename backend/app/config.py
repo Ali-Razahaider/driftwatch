@@ -34,17 +34,18 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     openrouter_api_key: str = ""
     llm_chain_smart: str = (
-        "gemini:gemini-flash-latest,gemini:gemini-3.5-flash,"
-        "openrouter:nvidia/nemotron-3.5-super-vl:free,openrouter:meta/muse-ember-1.1:free,"
-        "gemini:gemini-2.5-flash"
+        "gemini:gemini-flash-latest,gemini:gemini-3.5-flash,gemini:gemini-2.5-flash,gemini:gemini-3.8-flash,"
+        "gemini:gemini-3.7-flash,gemini:gemini-pro-latest,"
+        "openrouter:nvidia/nemotron-3.5-super-vl:free,openrouter:meta/muse-ember-1.1:free"
     )
     llm_chain_fast: str = (
-        "gemini:gemini-flash-lite-latest,gemini:gemini-flash-latest,"
-        "openrouter:google/gemma-4-31b-it:free,gemini:gemini-2.5-flash-lite"
+        "gemini:gemini-flash-lite-latest,gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite,"
+        "gemini:gemini-2.5-flash-lite,gemini:gemini-flash-latest,gemini:gemini-3.6-flash,"
+        "openrouter:google/gemma-4-31b-it:free"
     )
     llm_rpm_gemini: int = 8
     llm_rpm_openrouter: int = 18
-    llm_rpm_overrides: str = "gemini-flash-lite-latest=15,gemini-2.5-flash-lite=15"
+    llm_rpm_overrides: str = "gemini-flash-lite-latest=15,gemini-3.5-flash-lite=15,gemini-3.1-flash-lite=15"
     llm_tpm_gemini: int = 400_000
     llm_tpm_openrouter: int = 1_000_000
     llm_timeout_s: int = 180

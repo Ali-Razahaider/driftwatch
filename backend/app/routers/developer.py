@@ -4,14 +4,14 @@ import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import iterate_in_threadpool
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import ApiKey, Repo, Scan, Watch
-from app.routers.chat import ChatIn, stream_turn
+from app.routers.chat import COOKIE, ChatIn, stream_turn
 from app.routers.common import api_key, client_ip, hash_key, scan_out, throttle
 from app.routers.dataset import query_retirements
 from app.scanner.repo import RepoError, parse_repo
@@ -93,7 +93,7 @@ def _validate_target(channel: str, url: str) -> None:
         raise HTTPException(422, "Slack webhooks start with https://hooks.slack.com/")
 
 
-def _create_watch(db: Session, body: WatchIn, key_id: int | None) -> dict:
+def _create_watch(db: Session, body: WatchIn, key_id: int | None, owner: str = "") -> dict:
     try:
         ref = parse_repo(body.repo)
     except RepoError as exc:
@@ -105,7 +105,7 @@ def _create_watch(db: Session, body: WatchIn, key_id: int | None) -> dict:
         db.add(repo)
         db.flush()
     w = Watch(public_id=secrets.token_urlsafe(8)[:10], repo_id=repo.id, channel=body.channel, target_url=body.url,
-              secret=secrets.token_hex(24), api_key_id=key_id, last_scan_id=repo.latest_scan_id)
+              secret=secrets.token_hex(24), api_key_id=key_id, owner=owner, last_scan_id=repo.latest_scan_id)
     db.add(w)
     db.commit()
     return {"id": w.public_id, "repo": repo.display_name or repo.full_name, "channel": w.channel,
@@ -114,9 +114,12 @@ def _create_watch(db: Session, body: WatchIn, key_id: int | None) -> dict:
 
 
 @router.post("/api/watches")
-def create_watch(body: WatchIn, request: Request, db: Session = Depends(get_db)) -> dict:
+def create_watch(body: WatchIn, request: Request, response: Response, db: Session = Depends(get_db)) -> dict:
     throttle(f"watch-ip:{client_ip(request)}", 10)
-    out = _create_watch(db, body, None)
+    owner = request.cookies.get(COOKIE) or secrets.token_urlsafe(12)
+    if not request.cookies.get(COOKIE):
+        response.set_cookie(COOKIE, owner, max_age=3600 * 24 * 365, httponly=True, samesite="lax")
+    out = _create_watch(db, body, None, owner)
     from app.tasks.notify import test_delivery
     w = db.scalar(select(Watch).where(Watch.public_id == out["id"]))
     try:
@@ -135,6 +138,37 @@ def v1_create_watch(body: WatchIn, key: ApiKey = Depends(api_key), db: Session =
 @router.delete("/api/v1/watches/{public_id}")
 def v1_delete_watch(public_id: str, key: ApiKey = Depends(api_key), db: Session = Depends(get_db)) -> dict:
     w = db.scalar(select(Watch).where(Watch.public_id == public_id, Watch.api_key_id == key.id))
+    if not w:
+        raise HTTPException(404, "Watch not found")
+    w.active = False
+    db.commit()
+    return {"ok": True}
+
+
+def _mask(url: str) -> str:
+    return url[:36] + "…" if len(url) > 40 else url
+
+
+@router.get("/api/watches")
+def my_watches(request: Request, db: Session = Depends(get_db)) -> list[dict]:
+    owner = request.cookies.get(COOKIE)
+    if not owner:
+        return []
+    out = []
+    for w in db.scalars(select(Watch).where(Watch.owner == owner, Watch.active.is_(True)).order_by(Watch.id.desc())):
+        repo = db.get(Repo, w.repo_id)
+        s = db.get(Scan, repo.latest_scan_id) if repo.latest_scan_id else None
+        out.append({"id": w.public_id, "repo": repo.display_name or repo.full_name, "channel": w.channel, "target": _mask(w.target_url),
+                    "deliveries": w.deliveries, "last_notified_at": w.last_notified_at.isoformat() if w.last_notified_at else None,
+                    "last_error": w.last_error, "created_at": w.created_at.isoformat(),
+                    "latest": {"id": s.public_id, "grade": (s.summary or {}).get("grade"), "headline": (s.summary or {}).get("headline"),
+                               "finished_at": s.finished_at.isoformat() if s.finished_at else None} if s and s.status == "done" else None})
+    return out
+
+
+@router.delete("/api/watches/{public_id}")
+def stop_watch(public_id: str, request: Request, db: Session = Depends(get_db)) -> dict:
+    w = db.scalar(select(Watch).where(Watch.public_id == public_id, Watch.owner == (request.cookies.get(COOKIE) or "-")))
     if not w:
         raise HTTPException(404, "Watch not found")
     w.active = False

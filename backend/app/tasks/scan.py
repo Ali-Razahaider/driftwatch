@@ -30,7 +30,7 @@ SEV_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1, "": 0}
 OSV_SEV = {"CRITICAL": "critical", "HIGH": "high", "MODERATE": "medium", "MEDIUM": "medium", "LOW": "low"}
 PLATFORM_LABEL = {"openai": "OpenAI", "anthropic": "Anthropic", "gemini-api": "Google Gemini API", "vertex-ai": "Google Vertex AI",
                   "mistral": "Mistral", "cohere": "Cohere", "groq": "Groq", "aws-bedrock": "Amazon Bedrock",
-                  "aws-lambda": "AWS Lambda", "github-actions": "GitHub Actions"}
+                  "aws-lambda": "AWS Lambda", "github-actions": "GitHub Actions", "python": "Python", "nodejs": "Node.js"}
 
 
 def new_public_id() -> str:
@@ -57,7 +57,8 @@ def create_scan(full_name: str, ref: str = "HEAD", trigger: str = "web", api_key
         db.add(scan)
         db.flush()
         scan_id = scan.id
-    run.delay(scan_id)
+    # people waiting on a page go first; bulk work (weekly report, daily watches) has its own queue and worker
+    run.apply_async((scan_id,), queue="scan_bulk" if trigger in ("report", "watch") else "scan")
     with session_scope() as db:
         return db.get(Scan, scan_id)
 
@@ -146,6 +147,17 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
     for dd in deps:
         by_platform.setdefault(dd["platform"], {})[dd["identifier"]] = (dd["shutdown_on"], dd.get("replacement") or "")
     break_findings = B.scan_tree(workdir, files, matcher)
+    from app.scanner.paths import examples_are_the_product
+    examples_prod = examples_are_the_product(files)
+    if examples_prod:
+        emit(scan_id, "Breaks", "This repo's code lives in examples, so examples are treated as production code")
+        for bf in break_findings:
+            for h in bf.hits:
+                if h.scope == "example":
+                    h.scope = "prod"
+        for p in packages:
+            if p.scope == "example":
+                p.scope = "prod"
     break_rows = []
     for bf in break_findings:
         d = bf.dep
@@ -158,7 +170,11 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
         days_left = (when - today).days if when else None
         sev = B.severity_of(state, scope, hard, days_left)
         label = PLATFORM_LABEL.get(d["platform"], d["vendor"])
-        if state == "exploded":
+        if d["kind"] == "language":
+            name = f"{label} {d['identifier']}"
+            title = (f"{name} reached end of security support on {when:%b %-d, %Y}" if state in ("unsupported", "exploded")
+                     else f"{name} loses security support on {when:%b %-d, %Y} ({days_left} days)")
+        elif state == "exploded":
             title = f"{d['identifier']} was shut down by {label}" + (f" on {when:%b %-d, %Y}" if when else "")
         elif state == "rerouted":
             title = f"{label} retired {d['identifier']} and now silently routes it to another model"
@@ -168,13 +184,16 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
             title = f"{d['identifier']} shuts down on {when:%b %-d, %Y} ({days_left} days)"
         else:
             title = f"{d['identifier']} is deprecated by {label}"
+        fix_text = (f"Upgrade to {label} {d['replacement']}" if d["kind"] == "language" and d.get("replacement")
+                    else _fix_text(d, by_platform.get(d["platform"], {}), today))
         hits = sorted(bf.hits, key=lambda h: ({"prod": 0, "example": 1, "test": 2}.get(h.scope, 3), h.strength != "hardcoded"))
         break_rows.append(dict(
             category="break", fingerprint=B.fingerprint("break", d["platform"], d["identifier"]), state=state, severity=sev,
             title=title, identifier=d["identifier"], vendor=d["platform"], deadline=when,
-            fix=_fix_text(d, by_platform.get(d["platform"], {}), today), quote=d.get("quote", ""), source_url=d.get("source_url", ""),
+            fix=fix_text, quote=d.get("quote", ""), source_url=d.get("source_url", ""),
             locations=[{"path": h.path, "line": h.line, "code": h.code, "scope": h.scope, "strength": h.strength} for h in hits[:20]],
-            details={"kind": d["kind"], "behavior": d.get("behavior"), "scope": scope, "hardcoded": hard, "days_left": days_left,
+            details={"kind": d["kind"], "display": f"{label} {d['identifier']}" if d["kind"] == "language" else d["identifier"],
+                     "behavior": d.get("behavior"), "scope": scope, "hardcoded": hard, "days_left": days_left,
                      "platform_label": label, "occurrences": len(bf.hits)},
             rank=SEV_RANK[sev] * 1000 + (500 if scope == "prod" else 0) + (200 if hard else 0) - (days_left or 0) // 10,
         ))
@@ -203,7 +222,7 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
              "warn" if osv_hits else "success")
 
         # ------------------------------------------------------------ Reach (imports)
-        index = R.CodeIndex(workdir, files)
+        index = R.CodeIndex(workdir, files, scopes=("prod", "example") if examples_prod else ("prod",))
         imports: dict[tuple, R.Usage] = {}
         for key in osv_hits:
             p = keyed[key]
@@ -241,9 +260,10 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
             def work(item):
                 vid, p = item
                 res = analyst.analyze(advisories[vid], p.ecosystem, p.name)
-                with session_scope() as db:
-                    adv = db.get(Advisory, vid)
-                    adv.analysis, adv.analyzed_at = res, datetime.now(timezone.utc)
+                if res.get("model_ok"):  # never cache a failed reading (e.g. rate-limited), so it's retried next scan
+                    with session_scope() as db:
+                        adv = db.get(Advisory, vid)
+                        adv.analysis, adv.analyzed_at = res, datetime.now(timezone.utc)
                 advisories[vid]["_analysis"] = res
                 if res.get("symbols"):
                     emit(scan_id, "Analyst", f"{vid} ({p.name}): vulnerable surface is {', '.join(res['symbols'][:3])}")
@@ -388,7 +408,10 @@ def _load_advisories(ids: list[str]) -> dict[str, dict]:
 
 
 def summarize(break_rows: list[dict], sec_rows: list[dict], today: date) -> dict:
-    prod_breaks = [b for b in break_rows if b["details"]["scope"] == "prod"]
+    prod_all = [b for b in break_rows if b["details"]["scope"] == "prod"]
+    # headline numbers only count lines that actually set/pass the value; lists and catalogs are "mentioned"
+    prod_breaks = [b for b in prod_all if b["details"]["hardcoded"]]
+    mentioned = len(prod_all) - len(prod_breaks)
     exploded = [b for b in prod_breaks if b["state"] == "exploded"]
     rerouted = [b for b in prod_breaks if b["state"] == "rerouted"]
     unsupported = [b for b in prod_breaks if b["state"] == "unsupported"]
@@ -397,7 +420,8 @@ def summarize(break_rows: list[dict], sec_rows: list[dict], today: date) -> dict
     reachable = [s for s in sec_rows if s["state"] == "reachable"]
     imported_bad = [s for s in sec_rows if s["state"] == "imported" and s["severity"] in ("critical", "high")]
     score = 100
-    score -= min(45, 18 * sum(1 for b in exploded if b["details"]["hardcoded"]) + 8 * sum(1 for b in exploded if not b["details"]["hardcoded"]))
+    score -= min(45, 18 * len(exploded))
+    score -= min(10, 2 * mentioned)
     score -= min(20, 8 * len(rerouted) + 5 * len(unsupported))
     score -= min(25, sum(12 if b["details"]["days_left"] <= 90 else 6 for b in ticking))
     score -= min(50, 30 * len(exploited))
@@ -422,10 +446,10 @@ def summarize(break_rows: list[dict], sec_rows: list[dict], today: date) -> dict
     return {
         "grade": grade, "score": score, "headline": headline, "bombs": bombs,
         "exploded": len(exploded), "rerouted": len(rerouted), "unsupported": len(unsupported), "ticking": len(ticking),
-        "breaks_other": len(break_rows) - len(prod_breaks),
-        "next_bomb": {"identifier": next_bomb["identifier"], "days_left": next_bomb["details"]["days_left"],
+        "breaks_other": len(break_rows) - len(prod_all), "mentioned": mentioned,
+        "next_bomb": {"identifier": next_bomb["details"].get("display", next_bomb["identifier"]), "days_left": next_bomb["details"]["days_left"],
                       "date": next_bomb["deadline"].isoformat(), "vendor": next_bomb["details"]["platform_label"]} if next_bomb else None,
-        "first_exploded": {"identifier": exploded[0]["identifier"], "vendor": exploded[0]["details"]["platform_label"],
+        "first_exploded": {"identifier": exploded[0]["details"].get("display", exploded[0]["identifier"]), "vendor": exploded[0]["details"]["platform_label"],
                            "date": exploded[0]["deadline"].isoformat() if exploded[0]["deadline"] else None} if exploded else None,
         "vulnerable_packages": len(sec_rows), "exploited": len(exploited), "reachable": len(reachable),
         "imported": sum(1 for s in sec_rows if s["state"] == "imported"),

@@ -58,10 +58,14 @@ def scan_out(db: Session, s: Scan, with_findings: bool = True) -> dict:
            "created_at": s.created_at.isoformat() if s.created_at else None,
            "finished_at": s.finished_at.isoformat() if s.finished_at else None,
            "report_url": f"{settings.app_url}/scan/{s.public_id}"}
+    if s.status == "queued":
+        from sqlalchemy import func
+        out["queue_ahead"] = db.scalar(select(func.count()).select_from(Scan).where(Scan.status == "queued", Scan.id < s.id,
+                                                                 Scan.trigger.notin_(("report", "watch")))) or 0
     if with_findings:
         rows = db.scalars(select(Finding).where(Finding.scan_id == s.id).order_by(Finding.rank.desc(), Finding.id)).all()
         prev = db.scalar(select(Scan).where(Scan.repo_id == s.repo_id, Scan.status == "done", Scan.id < s.id)
-                         .order_by(Scan.id.desc()))
+                         .order_by(Scan.id.desc())) if s.status == "done" else None
         old = set(db.scalars(select(Finding.fingerprint).where(Finding.scan_id == prev.id))) if prev else None
         out["previous_scan"] = {"id": prev.public_id, "finished_at": prev.finished_at.isoformat() if prev.finished_at else None,
                                 "grade": (prev.summary or {}).get("grade")} if prev else None

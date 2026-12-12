@@ -175,6 +175,7 @@ class Watch(TimestampMixin, Base):
     target_url: Mapped[str] = mapped_column(Text)
     secret: Mapped[str] = mapped_column(String(64), default="")  # HMAC for webhook signatures
     api_key_id: Mapped[int | None] = mapped_column(ForeignKey("api_keys.id", ondelete="SET NULL"))
+    owner: Mapped[str] = mapped_column(String(64), default="", index=True)  # browser id (cookie) for the web UI
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     last_scan_id: Mapped[int | None] = mapped_column(Integer)
     last_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

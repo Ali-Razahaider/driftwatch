@@ -48,7 +48,7 @@ def aggregate() -> dict:
                 continue
             sm = s.summary or {}
             prod = db.scalars(select(Finding).where(Finding.scan_id == s.id, Finding.category == "break")).all()
-            prod = [f for f in prod if (f.details or {}).get("scope") == "prod"]
+            prod = [f for f in prod if (f.details or {}).get("scope") == "prod" and (f.details or {}).get("hardcoded")]
             for f in prod:
                 if f.state in ("exploded", "rerouted"):
                     ident_counter[(f.identifier, (f.details or {}).get("platform_label", f.vendor))] += 1

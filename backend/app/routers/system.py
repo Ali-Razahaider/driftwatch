@@ -89,3 +89,36 @@ def olostep_webhook(payload: dict, _=Depends(require_internal)) -> dict:
 def run_report(_=Depends(require_internal)) -> dict:
     from app.tasks.report import run_all
     return {"task_id": run_all.delay().id}
+
+
+@router.get("/status")
+def status(db: Session = Depends(get_db)) -> dict:
+    """Public operational status: services, queues, dataset freshness, throughput."""
+    from app.celery_app import celery
+
+    since = datetime.now(timezone.utc) - timedelta(days=1)
+    services = health(db)
+    try:
+        pong = celery.control.ping(timeout=1.0) or []
+        workers = sorted(next(iter(p.keys())).split("@")[0] for p in pong)
+    except Exception:
+        workers = []
+    queues = {q: redis_client.llen(q) for q in ("scan", "scan_bulk", "web", "llm")}
+    done = db.scalars(select(Scan).where(Scan.status == "done", Scan.finished_at >= since)).all()
+    failed = db.scalar(select(func.count()).select_from(Scan).where(Scan.status == "failed", Scan.created_at >= since)) or 0
+    secs = sorted((s.stats or {}).get("seconds", 0) for s in done if (s.stats or {}).get("seconds"))
+    olostep = db.execute(select(func.count(), func.coalesce(func.sum(ApiUsage.credits), 0))
+                         .where(ApiUsage.provider == "olostep", ApiUsage.ts >= since)).one()
+    llm_calls = db.scalar(select(func.count()).select_from(ApiUsage).where(ApiUsage.provider != "olostep", ApiUsage.ts >= since)) or 0
+    sources = [{"vendor": s.vendor, "platform": s.platform, "title": s.title, "url": s.url, "items": s.item_count,
+                "fetched_at": s.fetched_at.isoformat() if s.fetched_at else None,
+                "changed_at": s.changed_at.isoformat() if s.changed_at else None, "error": bool(s.last_error)}
+               for s in db.scalars(select(Source).order_by(Source.vendor, Source.id))]
+    return {
+        "services": {"api": "ok", "database": services["database"], "redis": services["redis"]},
+        "workers": workers, "queues": queues,
+        "scans_24h": {"done": len(done), "failed": failed, "p50_seconds": secs[len(secs) // 2] if secs else None,
+                      "p90_seconds": secs[int(len(secs) * 0.9)] if secs else None},
+        "olostep_24h": {"calls": olostep[0], "credits": int(olostep[1])}, "llm_calls_24h": llm_calls,
+        "sources": sources,
+    }

@@ -135,11 +135,15 @@ def _call(t: Target, tier: str, what: str, **kwargs) -> Any:
             if isinstance(exc, openai.RateLimitError):
                 # this model's quota is spent for now: cool it down for every worker and let the
                 # caller fall through to the next model immediately instead of sleeping here
-                _cool_down(t)
+                text = str(exc).lower()
+                daily = "perday" in text.replace(" ", "") or "per day" in text or "free_tier_requests" in text
+                _cool_down(t, 1800 if daily else 40)  # a spent daily quota won't recover in seconds
                 break
             time.sleep(min(20, 3 * 2 ** attempt) + random.random() * 2)
         except openai.APIStatusError as exc:
             _record(t, False, int((time.monotonic() - started) * 1000), what)
+            if exc.status_code == 404:
+                _cool_down(t, 3600)  # model unavailable for this key/region: stop trying it for a while
             if exc.status_code == 503 and attempt < 2:
                 last = exc
                 time.sleep(4 + random.random() * 3)
