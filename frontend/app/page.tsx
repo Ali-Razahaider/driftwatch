@@ -22,11 +22,15 @@ export default function Landing() {
       api<Retirement[]>("/api/retirements?window=upcoming&limit=40"),
     ])
       .then(([past, upcoming]) => {
+        const PREFER = ["openai", "anthropic", "gemini-api", "aws-lambda", "mistral", "github-actions"];
         const pick = (rows: Retirement[], n: number) => {
           const seen = new Set<string>();
-          return rows.filter((r) => r.kind === "model" && !seen.has(r.platform) && seen.add(r.platform)).slice(0, n);
+          return PREFER.flatMap((p) => rows.filter((r) => r.platform === p && r.identifier.length <= 24))
+            .filter((r) => !seen.has(r.platform) && seen.add(r.platform))
+            .slice(0, n)
+            .sort((a, b) => (a.shutdown_on || "").localeCompare(b.shutdown_on || ""));
         };
-        setBoard([...pick(past, 3).reverse(), ...pick(upcoming, 5)]);
+        setBoard([...pick(past, 3), ...pick(upcoming, 5)]);
       })
       .catch(() => setBoard([]));
     api<Stats>("/api/stats").then(setStats).catch(() => {});
@@ -37,7 +41,7 @@ export default function Landing() {
     <>
       {/* ------------------------------------------------------------ hero */}
       <section className="mx-auto grid max-w-6xl gap-10 px-4 pt-12 pb-16 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:items-center lg:pt-20">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-[2.6rem] leading-[1.04] font-semibold tracking-[-0.03em] text-balance sm:text-[3.4rem]">
             Find the time bombs in your code.
           </h1>
@@ -50,7 +54,7 @@ export default function Landing() {
           </div>
           <p className="mt-4 text-sm text-ink-3">Free for public repos. No sign-up. Your code is read, never run.</p>
         </div>
-        <div>
+        <div className="min-w-0">
           {board === null ? (
             <div className="board h-[360px] animate-pulse" />
           ) : (
@@ -155,7 +159,7 @@ export default function Landing() {
       </section>
 
       {/* ------------------------------------------------------------ live numbers + recent scans */}
-      {(stats?.scans || recent.length > 0) && (
+      {(stats?.repos ?? 0) >= 20 && (
         <section className="mx-auto max-w-6xl px-4 pt-16 sm:px-6">
           <div className="grid gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
             {stats && (

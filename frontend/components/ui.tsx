@@ -19,7 +19,7 @@ export function Logo({ className }: { className?: string }) {
         <path d="M9.5 12.5h3M19.5 12.5h3" stroke="#f5b83d" strokeWidth="2" strokeLinecap="round" />
         <path d="M9.5 19.5h3M19.5 19.5h3" stroke="#f5b83d" strokeWidth="2" strokeLinecap="round" opacity=".55" />
       </svg>
-      <span className="text-[17px]">Defuse</span>
+      <span className="hidden text-[17px] min-[400px]:inline">Defuse</span>
     </span>
   );
 }
@@ -121,14 +121,14 @@ export function SiteHeader() {
         <Link href="/" aria-label="Defuse home">
           <Logo />
         </Link>
-        <nav className="flex items-center gap-1 text-sm">
+        <nav className="flex items-center gap-0.5 text-[13px] sm:gap-1 sm:text-sm">
           {NAV.map((n) => {
             const active = n.href === "/" ? path === "/" || path.startsWith("/scan") : path.startsWith(n.href);
             return (
               <Link
                 key={n.href}
                 href={n.href}
-                className={cx("rounded-md px-2.5 py-1.5 font-medium transition-colors sm:px-3", active ? "bg-panel text-ink shadow-[0_0_0_1px_var(--color-line)]" : "text-ink-2 hover:text-ink")}
+                className={cx("rounded-md px-2 py-1.5 font-medium transition-colors sm:px-3", active ? "bg-panel text-ink shadow-[0_0_0_1px_var(--color-line)]" : "text-ink-2 hover:text-ink")}
               >
                 {n.label}
               </Link>

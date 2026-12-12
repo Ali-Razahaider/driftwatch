@@ -29,7 +29,7 @@ function shortDate(iso: string | null) {
 }
 
 export function DeparturesBoard({ rows, title = "Departures", subtitle, compact = false }: { rows: Retirement[]; title?: string; subtitle?: string; compact?: boolean }) {
-  const idW = compact ? 22 : 30;
+  const idW = compact ? 17 : 30;
   return (
     <div className="board overflow-hidden p-4 sm:p-5">
       <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
@@ -37,12 +37,12 @@ export function DeparturesBoard({ rows, title = "Departures", subtitle, compact 
         {subtitle && <div className="text-right text-xs text-[#8b93a1]">{subtitle}</div>}
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-y-1.5 font-board text-[13px] sm:text-[17px]">
+        <table className={cx("w-full border-separate border-spacing-y-1.5 font-board", compact ? "text-[12px] sm:text-[14px] xl:text-[15px]" : "text-[13px] sm:text-[17px]")}>
           <thead>
             <tr className="text-left text-[11px] font-medium tracking-wider text-[#8b93a1] sm:text-xs">
-              <th className="px-1 pb-1 font-medium">Date</th>
+              <th className={cx("px-1 pb-1 font-medium", compact && "hidden sm:table-cell")}>Date</th>
               <th className="px-1 pb-1 font-medium">Model / runtime</th>
-              <th className="hidden px-1 pb-1 font-medium md:table-cell">Vendor</th>
+              {!compact && <th className="hidden px-1 pb-1 font-medium md:table-cell">Vendor</th>}
               <th className="px-1 pb-1 font-medium">Status</th>
             </tr>
           </thead>
@@ -51,15 +51,17 @@ export function DeparturesBoard({ rows, title = "Departures", subtitle, compact 
               const st = departureStatus(r);
               return (
                 <tr key={r.platform + r.identifier} title={r.quote || undefined}>
-                  <td className="px-1 align-middle">
+                  <td className={cx("px-1 align-middle", compact && "hidden sm:table-cell")}>
                     <Flaps text={shortDate(r.shutdown_on)} width={9} row={i} />
                   </td>
                   <td className="px-1 align-middle">
                     <Flaps text={r.identifier} width={idW} row={i} />
                   </td>
-                  <td className="hidden px-1 align-middle md:table-cell">
-                    <Flaps text={PLATFORM_LABEL[r.platform] || r.vendor} width={11} row={i} />
-                  </td>
+                  {!compact && (
+                    <td className="hidden px-1 align-middle md:table-cell">
+                      <Flaps text={PLATFORM_LABEL[r.platform] || r.vendor} width={11} row={i} />
+                    </td>
+                  )}
                   <td className="px-1 align-middle">
                     <span className={cx("flaps", st.cls)}>
                       <Flaps text={st.label} width={10} row={i} className={st.cls} />

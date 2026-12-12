@@ -43,7 +43,7 @@ export default function RetirementsPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-start">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-[2.2rem] leading-tight font-semibold tracking-tight">Retirements</h1>
           <p className="mt-3 max-w-md leading-relaxed text-ink-2">
             Every AI model, runtime and CI action we track, with the shutdown date and a quote from the vendor&apos;s own page. Defuse re-reads these pages
@@ -65,7 +65,7 @@ export default function RetirementsPage() {
           )}
           {stats?.last_refresh && <p className="mt-3 text-xs text-ink-3">Last checked {fmtDate(stats.last_refresh, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} UTC</p>}
         </div>
-        {stats ? <DeparturesBoard rows={stats.next.slice(0, 6)} title="Next departures" compact /> : <div className="board h-72 animate-pulse" />}
+        {stats ? <div className="min-w-0"><DeparturesBoard rows={stats.next.slice(0, 6)} title="Next departures" compact /></div> : <div className="board h-72 animate-pulse" />}
       </div>
 
       {/* filters */}
