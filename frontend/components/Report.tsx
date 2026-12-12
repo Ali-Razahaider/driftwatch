@@ -56,7 +56,7 @@ export function BreakCard({ f, repo, sha }: { f: Finding; repo: string; sha: str
       </h3>
       {f.locations.length > 0 && (
         <div className="mt-3">
-          <CodeLines repo={repo} sha={sha} locations={f.locations} />
+          <CodeLines repo={repo} sha={sha} locations={f.locations} max={2} />
         </div>
       )}
       {f.quote && (
@@ -231,7 +231,7 @@ export function WatchForm({ repo }: { repo: string }) {
             type="button"
             key={c}
             onClick={() => setChannel(c)}
-            className={cx("flex-1 rounded-md px-2 py-1.5 font-medium", channel === c ? "bg-panel text-ink shadow-[0_0_0_1px_var(--color-line)]" : "text-ink-2")}
+            className={cx("flex-1 whitespace-nowrap rounded-md px-1.5 py-1.5 text-[13px] font-medium", channel === c ? "bg-panel text-ink shadow-[0_0_0_1px_var(--color-line)]" : "text-ink-2")}
           >
             {c === "gchat" ? "Google Chat" : c === "slack" ? "Slack" : "Webhook"}
           </button>

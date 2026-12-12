@@ -100,7 +100,8 @@ class Matcher:
                 self.runtime_deps.append(d)
             else:
                 ident = d["identifier"].strip()
-                if len(ident) >= 5 and " " not in ident:
+                word_like = not any(ch.isdigit() for ch in ident) and not any(sep in ident for sep in "-/.:")
+                if len(ident) >= 5 and " " not in ident and not word_like:
                     self.by_ident[ident].append(d)
         idents = sorted(self.by_ident, key=len, reverse=True)
         self.model_re = re.compile(r"""["'`](%s)["'`]""" % "|".join(re.escape(i) for i in idents)) if idents else None

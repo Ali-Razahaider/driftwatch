@@ -113,6 +113,8 @@ function Report({ scan }: { scan: Scan }) {
   const findings = useMemo(() => scan.findings || [], [scan.findings]);
   const breaks = findings.filter((f) => f.category === "break");
   const prodBreaks = breaks.filter((f) => f.details.scope === "prod");
+  const hardBreaks = prodBreaks.filter((f) => f.details.hardcoded);
+  const mentionBreaks = prodBreaks.filter((f) => !f.details.hardcoded);
   const otherBreaks = breaks.filter((f) => f.details.scope !== "prod");
   const sec = findings.filter((f) => f.category === "security");
   const secUrgent = sec.filter((f) => ["exploited", "reachable"].includes(f.state) || (f.state === "imported" && ["critical", "high"].includes(f.severity)));
@@ -199,10 +201,28 @@ function Report({ scan }: { scan: Scan }) {
                 body={`We checked ${scan.stats.files?.toLocaleString() ?? "every"} files against ${scan.stats.deprecations_checked ?? "all"} retirements from AI providers, AWS Lambda and GitHub Actions.`}
               />
             )}
-            {prodBreaks.map((f) => (
+            {hardBreaks.map((f) => (
               <BreakCard key={f.id} f={f} repo={repo} sha={scan.commit_sha} />
             ))}
-            {otherBreaks.length > 0 && <Collapsed title={`${otherBreaks.length} more in tests and examples`} items={otherBreaks} repo={repo} sha={scan.commit_sha} />}
+            {mentionBreaks.length > 0 && (
+              <Collapsed
+                open={hardBreaks.length === 0}
+                title={`${mentionBreaks.length} more mentioned in production code`}
+                note="These IDs appear in lists, lookups or menus rather than as a default. They break when a user or config selects them."
+                items={mentionBreaks}
+                repo={repo}
+                sha={scan.commit_sha}
+              />
+            )}
+            {otherBreaks.length > 0 && (
+              <Collapsed
+                title={`${otherBreaks.length} more in tests and examples`}
+                note="Lower priority: these don't run in production, but tests and examples break too."
+                items={otherBreaks}
+                repo={repo}
+                sha={scan.commit_sha}
+              />
+            )}
           </section>
         )}
 
@@ -318,12 +338,12 @@ function Empty({ title, body }: { title: string; body: string }) {
   );
 }
 
-function Collapsed({ title, items, repo, sha }: { title: string; items: Finding[]; repo: string; sha: string }) {
+function Collapsed({ title, note, items, repo, sha, open = false }: { title: string; note: string; items: Finding[]; repo: string; sha: string; open?: boolean }) {
   return (
-    <details className="rounded-xl border border-line bg-panel">
+    <details className="rounded-xl border border-line bg-panel" open={open}>
       <summary className="cursor-pointer list-none px-5 py-4 font-semibold">
         {title}
-        <span className="mt-0.5 block text-sm font-normal text-ink-2">Lower priority: these don&apos;t run in production, but tests and examples break too.</span>
+        <span className="mt-0.5 block text-sm font-normal text-ink-2">{note}</span>
       </summary>
       <div className="space-y-3 border-t border-line p-4">
         {items.map((f) => (

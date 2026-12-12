@@ -4,7 +4,7 @@ import re
 
 TEST_RE = re.compile(
     r"(^|/)(tests?|__tests__|__mocks__|spec|specs|e2e|fixtures?|mocks?|testdata|test_data|benchmarks?|stories|cassettes|snapshots?)(/|$)"
-    r"|(^|/)test_[^/]*$|_test\.[a-z]+$|\.test\.[a-z]+$|\.spec\.[a-z]+$|\.stories\.[a-z]+$|(^|/)conftest\.py$|^t/",
+    r"|(^|/)test[-_.][^/]*$|[-_]tests?\.[a-z]+$|_test\.[a-z]+$|\.test\.[a-z]+$|\.spec\.[a-z]+$|\.stories\.[a-z]+$|(^|/)conftest\.py$|^t/",
     re.I,
 )
 EXAMPLE_RE = re.compile(r"(^|/)(examples?|samples?|demos?|cookbooks?|docs?|notebooks?|tutorials?|playground)(/|$)", re.I)

@@ -168,7 +168,15 @@ def ecosystem_symbols(v: dict) -> list[str]:
 
 
 def _ver_key(v: str):
-    return [int(p) if p.isdigit() else p for p in re.split(r"[.+-]", v)]
+    """Type-safe sort key: numeric parts compare numerically, pre-release tags sort before releases."""
+    key = []
+    for p in re.split(r"[.+-]", v):
+        m = re.match(r"^(\d+)(.*)$", p)
+        if m:
+            key.append((1, int(m.group(1)), m.group(2) or "~"))
+        else:
+            key.append((0, 0, p))
+    return key
 
 
 def references(v: dict) -> list[dict]:
