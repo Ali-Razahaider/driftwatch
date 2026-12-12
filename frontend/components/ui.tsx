@@ -109,6 +109,7 @@ export function StateChip({ state, className }: { state: string; className?: str
 const NAV = [
   { href: "/", label: "Scan" },
   { href: "/retirements", label: "Retirements" },
+  { href: "/report", label: "Report" },
   { href: "/copilot", label: "Copilot" },
   { href: "/developers", label: "API" },
 ];
