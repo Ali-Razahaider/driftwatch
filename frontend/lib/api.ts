@@ -48,6 +48,8 @@ export type Finding = {
     imported?: boolean;
     manifests?: string[];
     vulns?: Vuln[];
+    advisory_severity?: string;
+    scope_note?: string;
   };
 };
 
