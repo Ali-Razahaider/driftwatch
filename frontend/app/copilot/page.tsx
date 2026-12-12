@@ -174,7 +174,7 @@ function Copilot() {
                 }
               }}
               placeholder="Ask about a model, a package, a repo, or anything on the web…"
-              className="max-h-40 min-h-[2.5rem] flex-1 resize-none bg-transparent px-2 py-2 text-[15px] outline-none placeholder:text-ink-3"
+              className="max-h-40 min-h-[2.5rem] flex-1 resize-none bg-transparent px-2 py-2 text-[15px] outline-none placeholder:text-ink-3 focus-visible:outline-none"
             />
             <button
               type="submit"
@@ -263,7 +263,7 @@ function MessageView({ m }: { m: Msg }) {
       )}
       {(m.sources?.length ?? 0) > 0 && !m.pending && (
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {m.sources!.slice(0, 8).map((s) => (
+          {m.sources!.filter((s, i, all) => all.findIndex((o) => hostname(o.url) === hostname(s.url)) === i).slice(0, 8).map((s) => (
             <a
               key={s.url}
               href={s.url}

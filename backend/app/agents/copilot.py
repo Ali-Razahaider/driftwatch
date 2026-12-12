@@ -205,6 +205,7 @@ How to work:
 - Answer concisely in Markdown: lead with the answer, then specifics (dates, versions, file:line), then what to do.
 - Cite sources inline as Markdown links [title](url) using URLs you actually retrieved. Never invent URLs.
 - If something is uncertain or a source disagrees, say so.
+- Plain professional tone. No emojis. Use short headings only when the answer has several parts.
 {context}"""
 
 

@@ -131,7 +131,7 @@ export default function RetirementsPage() {
                         {d !== null && d > 0 && <span className="ml-1.5 text-xs text-ink-3">in {d}d</span>}
                         {r.behavior === "reroute" && d !== null && d <= 0 && <span className="ml-1.5 text-xs text-violet">rerouted</span>}
                       </td>
-                      <td className="hidden max-w-[16rem] truncate px-4 py-2.5 text-ink-2 md:table-cell">{r.replacement || "—"}</td>
+                      <td className="hidden max-w-[16rem] truncate px-4 py-2.5 text-ink-2 md:table-cell">{/^(none|n\/a|null|-)?$/i.test(r.replacement.trim()) ? "—" : r.replacement}</td>
                     </tr>
                     {open === key && (
                       <tr className="bg-bg">

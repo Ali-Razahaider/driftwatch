@@ -161,7 +161,7 @@ def extract_llm(source: dict, markdown: str, today: date) -> list[dict]:
         verified = verify_quote(it.quote, markdown, page_norm) or (ident.lower() in page_norm and bool(shutdown) and
                                                                   shutdown.isoformat() in _page_dates(markdown))
         rows.append({"identifier": ident, "kind": it.kind, "status": status, "behavior": it.behavior,
-                     "announced_on": _date(it.announced_on), "shutdown_on": shutdown, "replacement": it.replacement.strip()[:300],
+                     "announced_on": _date(it.announced_on), "shutdown_on": shutdown, "replacement": "" if it.replacement.strip().lower() in ("none", "n/a", "null", "-", "no replacement") else it.replacement.strip()[:300],
                      "quote": it.quote.strip()[:400], "quote_verified": verified})
     return rows
 
