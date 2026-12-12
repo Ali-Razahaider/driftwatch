@@ -21,6 +21,7 @@ router = APIRouter(prefix="/api", tags=["scans"])
 
 class ScanIn(BaseModel):
     repo: str = Field(min_length=3, max_length=300)
+    fresh: bool = False  # skip the 10-minute reuse window (re-scan button)
 
 
 @router.post("/scans")
@@ -30,7 +31,7 @@ def start_scan(body: ScanIn, request: Request) -> dict:
     except RepoError as exc:
         raise HTTPException(422, str(exc))
     throttle(f"scan-ip:{client_ip(request)}", settings.scans_per_hour_per_ip)
-    scan = create_scan(ref.full_name, ref=ref.ref, trigger="web")
+    scan = create_scan(ref.full_name, ref=ref.ref, trigger="web", reuse_minutes=0 if body.fresh else 10)
     return {"id": scan.public_id, "status": scan.status}
 
 
