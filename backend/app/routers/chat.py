@@ -21,6 +21,7 @@ class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     conversation_id: str | None = None
     scan_id: str | None = None  # opened from a report: the agent gets that scan as context
+    finding_id: int | None = None  # "Explain" on a finding: the agent gets that finding as context
 
 
 def owner_id(request: Request) -> str:
@@ -40,7 +41,17 @@ def stream_turn(owner: str, body: ChatIn):
             s = db.scalar(select(Scan).where(Scan.public_id == body.scan_id))
             if s:
                 scan_db_id = s.id
-                context = f"The user is looking at Defuse scan report {s.public_id}. Use get_scan('{s.public_id}') for its findings."
+                from app.models import Repo
+                r = db.get(Repo, s.repo_id)
+                context = (f"The user is looking at Defuse scan report {s.public_id} for {r.display_name or r.full_name} at commit "
+                           f"{s.commit_sha[:7]}. Use get_scan('{s.public_id}') for findings, and search_repo/read_repo_file/"
+                           f"list_repo_files with scan_id='{s.public_id}' to read the actual code.")
+        if body.finding_id:
+            from app.models import Finding
+            f = db.get(Finding, body.finding_id)
+            if f:
+                context += (f" The user is asking about finding #{f.id}: {f.title}. Call get_finding({f.id}) for its code locations, "
+                            f"vendor evidence and suggested fix; call suggest_fix({f.id}) if they want the patch.")
         if not conv:
             conv = Conversation(public_id=secrets.token_urlsafe(8)[:10], owner=owner, title=body.message[:80],
                                 context_scan_id=scan_db_id)
@@ -49,7 +60,8 @@ def stream_turn(owner: str, body: ChatIn):
         elif conv.context_scan_id and not context:
             s = db.get(Scan, conv.context_scan_id)
             if s:
-                context = f"The user is looking at Defuse scan report {s.public_id}. Use get_scan('{s.public_id}') for its findings."
+                context = (f"The user is looking at Defuse scan report {s.public_id}. Use get_scan('{s.public_id}') for findings and "
+                           f"search_repo/read_repo_file with scan_id='{s.public_id}' to read the code.")
         history = [{"role": m.role, "content": m.content} for m in
                    db.scalars(select(Message).where(Message.conversation_id == conv.id).order_by(Message.id))]
         db.add(Message(conversation_id=conv.id, role="user", content=body.message))
