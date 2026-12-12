@@ -28,6 +28,8 @@ SOURCES = [
     {"vendor": "aws", "platform": "aws-bedrock", "title": "Amazon Bedrock legacy and end-of-life models", "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle-legacy.html", "parser": "llm"},
     {"vendor": "aws", "platform": "aws-lambda", "title": "AWS Lambda runtimes", "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html", "parser": "lambda_table"},
     {"vendor": "aws", "platform": "aws-lambda", "title": "AWS Lambda runtime deprecation policy", "url": "https://docs.aws.amazon.com/lambda/latest/dg/runtime-support-policy.html", "parser": "lambda_table"},
+    {"vendor": "python", "platform": "python", "title": "Python release end-of-life dates", "url": "https://endoflife.date/python", "parser": "eol_table"},
+    {"vendor": "nodejs", "platform": "nodejs", "title": "Node.js release end-of-life dates", "url": "https://endoflife.date/nodejs", "parser": "eol_table"},
     {"vendor": "github", "platform": "github-actions", "title": "GitHub: v3 of the artifact actions deprecated", "url": "https://github.blog/changelog/2024-04-16-deprecation-notice-v3-of-the-artifact-actions/", "parser": "static"},
     {"vendor": "github", "platform": "github-actions", "title": "GitHub: v1-v2 of the artifact actions deprecated", "url": "https://github.blog/changelog/2024-02-13-deprecation-notice-v1-and-v2-of-the-artifact-actions/", "parser": "static"},
     {"vendor": "github", "platform": "github-actions", "title": "GitHub Actions: upcoming breaking changes (cache v1-v2, Ubuntu 20)", "url": "https://github.blog/changelog/2024-12-05-notice-of-upcoming-releases-and-breaking-changes-for-github-actions/", "parser": "static"},
@@ -204,6 +206,43 @@ def extract_lambda_table(markdown: str, today: date) -> list[dict]:
     return list(rows.values())
 
 
+EOL_DATE = re.compile(r"\((\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (\d{4})\)")
+
+
+def extract_eol_table(markdown: str, today: date) -> list[dict]:
+    """endoflife.date release tables: cycle + end of security support (deterministic, no LLM)."""
+    rows, sec_col = {}, None
+    for line in markdown.splitlines():
+        s = line.strip()
+        if not s.startswith("|"):
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if sec_col is None:
+            low = [c.lower() for c in cells]
+            if "release" in low[0]:
+                sec_col = next((i for i, c in enumerate(low) if "security" in c), None) or next(
+                    (i for i, c in enumerate(low) if "support" in c), None)
+            continue
+        m_cycle = re.match(r"^v?(\d+(?:\.\d+)?)", cells[0])
+        if not m_cycle or sec_col is None or sec_col >= len(cells):
+            continue
+        m = EOL_DATE.search(cells[sec_col])
+        if not m:
+            continue
+        when = date(int(m.group(3)), MONTHS[m.group(2).lower()[:3]], int(m.group(1)))
+        cycle = m_cycle.group(1)
+        rows[cycle] = {"identifier": cycle, "kind": "language", "status": "shut_down" if when <= today else "shutdown_scheduled",
+                       "behavior": "unsupported", "announced_on": None, "shutdown_on": when, "replacement": "",
+                       "quote": f"Release {cells[0]} · Security support: {re.sub(r'\s+', ' ', cells[sec_col])}"[:300],
+                       "quote_verified": True}
+    # replacement: the newest cycle still supported
+    live = sorted((r for r in rows.values() if r["shutdown_on"] > today), key=lambda r: [int(x) for x in r["identifier"].split(".")])
+    if live:
+        for r in rows.values():
+            r["replacement"] = live[-1]["identifier"]
+    return list(rows.values())
+
+
 def extract_static(url: str, markdown: str, today: date) -> list[dict]:
     page_norm = _norm(markdown)
     out = []
@@ -222,4 +261,6 @@ def extract(source: dict, markdown: str, today: date | None = None) -> list[dict
         return extract_lambda_table(markdown, today)
     if source["parser"] == "static":
         return extract_static(source["url"], markdown, today)
+    if source["parser"] == "eol_table":
+        return extract_eol_table(markdown, today)
     return extract_llm(source, markdown, today)
