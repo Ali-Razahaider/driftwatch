@@ -85,12 +85,13 @@ def run(self, scan_id: int) -> dict:
             return {"skipped": True}
         repo = db.get(Repo, scan.repo_id)
         full_name, ref, public_id = repo.display_name or repo.full_name, scan.ref or "HEAD", scan.public_id
+        analyst_budget = 3 if scan.trigger in ("report", "watch") else settings.analyze_top_vulns
         scan.status, scan.stage = "running", "fetch"
         deps = _deps_snapshot(db)
     workdir = Path(settings.workspace_dir) / public_id
     today = datetime.now(timezone.utc).date()
     try:
-        result = _pipeline(scan_id, full_name, ref, workdir, deps, today)
+        result = _pipeline(scan_id, full_name, ref, workdir, deps, today, analyst_budget)
         return result
     except G.RepoError as exc:
         _set(scan_id, status="failed", error=str(exc), finished_at=datetime.now(timezone.utc))
@@ -106,7 +107,8 @@ def run(self, scan_id: int) -> dict:
         G.cleanup(workdir)
 
 
-def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[dict], today: date) -> dict:
+def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[dict], today: date,
+              analyst_budget: int = 12) -> dict:
     t0 = datetime.now(timezone.utc)
     rref = G.parse_repo(full_name)
     rref.ref = ref or "HEAD"
@@ -228,7 +230,7 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
             seen.add(vid)
             if advisories[vid].get("_analysis") is None and (imports[(p.ecosystem, p.name)].imported or prio >= 6):
                 need.append((vid, p))
-        need = need[: settings.analyze_top_vulns]
+        need = need[:analyst_budget]
         if need:
             _set(scan_id, stage="analyst")
             emit(scan_id, "Analyst", f"Reading {len(need)} advisor{'ies' if len(need) != 1 else 'y'} to find the exact vulnerable functions")

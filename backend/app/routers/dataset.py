@@ -61,3 +61,9 @@ def sources(db: Session = Depends(get_db)) -> list[dict]:
              "fetched_at": s.fetched_at.isoformat() if s.fetched_at else None,
              "changed_at": s.changed_at.isoformat() if s.changed_at else None, "error": s.last_error}
             for s in db.scalars(select(Source).order_by(Source.vendor, Source.id))]
+
+
+@router.get("/report")
+def state_of_the_stack() -> dict:
+    from app.tasks.report import aggregate
+    return aggregate()

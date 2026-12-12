@@ -83,3 +83,9 @@ def olostep_webhook(payload: dict, _=Depends(require_internal)) -> dict:
         from app.tasks.knowledge import poll_batch
         poll_batch.delay(batch_id, 0)
     return {"ok": True}
+
+
+@router.post("/internal/report")
+def run_report(_=Depends(require_internal)) -> dict:
+    from app.tasks.report import run_all
+    return {"task_id": run_all.delay().id}
