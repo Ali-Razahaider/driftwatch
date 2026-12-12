@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { Button, cx } from "./ui";
 
-export const EXAMPLES = ["browser-use/browser-use", "google-gemini/gemini-cli", "mem0ai/mem0", "2FastLabs/agent-squad"];
+export const EXAMPLES = ["khoj-ai/khoj", "google-gemini/gemini-cli", "mem0ai/mem0", "browser-use/browser-use"];
 
 export function RepoInput({ size = "lg", autoFocus = false, showExamples = true }: { size?: "md" | "lg"; autoFocus?: boolean; showExamples?: boolean }) {
   const router = useRouter();
@@ -61,7 +61,7 @@ export function RepoInput({ size = "lg", autoFocus = false, showExamples = true 
       </form>
       {error && <p className="mt-2 px-4 text-sm text-red">{error}</p>}
       {showExamples && (
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 text-sm text-ink-3">
+        <div className="mt-4 flex flex-wrap items-center gap-1.5 text-sm text-ink-3">
           <span className="mr-1">Try</span>
           {EXAMPLES.map((ex) => (
             <button
