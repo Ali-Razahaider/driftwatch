@@ -52,6 +52,7 @@
 | **Analyst** | Reads an advisory (and, if thin, its reference page via Olostep) to name the vulnerable functions and the exposure condition; cached per advisory | Olostep Scrapes, LLM |
 | **Reach** | Does *your* code import the package / call the vulnerable function? Every verdict cites file:line | code index |
 | **Verdict** | States (exploded · rerouted · unsupported · ticking / exploited · reachable · imported · not reachable), grade, headline | — |
+| **Fixer** | Reads affected files at the scanned commit (raw.githubusercontent), proposes line edits, keeps only edits whose "before" matches the file, builds a unified diff. Follows replacement chains through the dataset so it never suggests a retired model | LLM, dataset |
 | **Copilot** | Chat agent with tools: search the web, ask the web (cited), read any page, look up retirements, check a package, scan a repo, read a scan | Olostep Searches, Answers, Scrapes; dataset; OSV/KEV/EPSS; scan pipeline |
 
 ## Flows
@@ -66,6 +67,10 @@ Fetcher → Inventory → Breaks → Advisories (OSV batch, KEV, EPSS) → Analy
 Every step publishes events to `scan:{id}` (Redis pub/sub) and persists them (replayable SSE).
 
 **Watch (daily)** re-scans watched repos, diffs finding fingerprints against the previous scan, and delivers only what's new (signed webhook, Google Chat, Slack).
+
+**State of the stack (weekly, Beat)** scans a curated list of ~40 popular repos (trigger `report`, lighter Analyst budget) and aggregates hard-coded production findings only.
+
+**Change log** the Librarian records `added` / `date_changed` / `status_changed` events when a vendor page changes (not on first import) → `/api/retirements/changes`, RSS.
 
 **Copilot chat (api, streaming)** tool loop on the LLM chain; each tool call is streamed to the UI as it happens; answers cite sources.
 

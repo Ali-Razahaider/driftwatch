@@ -45,6 +45,19 @@ Date trackers for model retirements exist; scanners that look at your code barel
 | **API** | API keys, `/api/v1/scans`, `/api/v1/retirements`, `/api/v1/watches`, `/api/v1/chat`. OpenAPI at `/api/docs`. |
 | **Sharing** | Per-scan social card, README badge, stable `/repo/owner/name` URL. |
 
+### v2
+
+| | |
+|---|---|
+| **Suggest a fix** | The Fixer agent reads the affected files at the scanned commit and writes a minimal patch. Every edit is checked against the real file before it's accepted, so the `.patch` always applies. It follows the vendor's replacement chain, so it never suggests a model that has itself been retired (e.g. Groq's `llama3-70b-8192` → `llama-3.3-70b-versatile` is retired too → `openai/gpt-oss-120b`). |
+| **State of the stack** | `/report`: Defuse scans ~40 popular AI and serverless repos weekly and publishes what it finds: share of repos calling a shut-down API, most common retired IDs, worst offenders, all linked to evidence. |
+| **Catalog-aware counting** | Files listing 8+ retired models (model catalogs, registries) are marked as catalogs; headline numbers only count lines that set or pass a retired ID. |
+| **Changes feed** | The Librarian records new retirements and moved dates; shown on `/retirements` and published as RSS (`/api/retirements/feed.xml`). |
+| **New since last scan** | Findings are fingerprinted; a re-scan shows what's new and what was resolved. |
+| **Watching** | `/watching` lists your watched repos with latest grade and delivery status. |
+| **Ask Copilot about a finding** | One click opens Copilot with the migration question pre-filled. |
+| **Status** | `/status`: components, workers, queues, scan latency, Olostep usage, and freshness of every vendor source. |
+
 ## How Olostep is used
 
 | Olostep feature | Where | What for |
@@ -110,6 +123,8 @@ backend/app/
   scanner/              repo (safe fetch), inventory (lockfiles), breaks (matcher), vulns (OSV/KEV/EPSS), reach, paths
   tasks/                scan pipeline, knowledge (dataset refresh), notify (watches)
   routers/              scans (+SSE, badge), dataset, chat, developer (keys, v1, watches), system
-frontend/               Next.js app: landing, scan report, retirements, copilot, API docs
+  agents/fixer.py       patch proposals verified against the scanned commit
+  tasks/report.py       State of the stack (curated repos, weekly)
+frontend/               Next.js app: landing, scan report, retirements, report, copilot, watching, status, API docs
 docker-compose.yml      the whole stack
 ```

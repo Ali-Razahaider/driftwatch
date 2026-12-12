@@ -18,3 +18,4 @@ frontend/next-env.d.ts
 # local
 *.log
 .DS_Store
+frontend/tsconfig.tsbuildinfo
