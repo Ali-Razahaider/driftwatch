@@ -44,6 +44,7 @@ export function BreakCard({ f, repo, sha }: { f: Finding; repo: string; sha: str
     <article className="rounded-xl border border-line bg-panel p-5">
       <div className="flex flex-wrap items-center gap-2">
         <StateChip state={f.state} />
+        {f.is_new && <NewChip />}
         <span className="text-xs text-ink-3">
           {d.platform_label}
           {f.deadline && ` · ${f.state === "ticking" ? "shuts down" : "since"} ${fmtDate(f.deadline)}`}
@@ -113,6 +114,7 @@ export function SecurityCard({ f, repo, sha }: { f: Finding; repo: string; sha: 
         <span className="min-w-0">
           <span className="flex flex-wrap items-center gap-2">
             <StateChip state={f.state} />
+            {f.is_new && <NewChip />}
             <span className={cx("text-xs font-semibold capitalize", SEV[f.severity])}>{d.advisory_severity || f.severity}</span>
             <span className="text-xs text-ink-3">
               {d.ecosystem}
@@ -254,4 +256,8 @@ export function WatchForm({ repo }: { repo: string }) {
       {result?.secret && <CopyField label="Webhook signing secret (shown once)" value={result.secret} />}
     </form>
   );
+}
+
+function NewChip() {
+  return <span className="rounded-md bg-blue-tint px-2 py-0.5 text-xs font-semibold text-blue">New since last scan</span>;
 }

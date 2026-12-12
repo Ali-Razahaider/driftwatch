@@ -81,6 +81,11 @@ function RepoHeader({ scan }: { scan: Scan }) {
           )}
           {scan.finished_at && <span>Scanned {timeAgo(scan.finished_at)}</span>}
           {scan.stats.seconds && <span>in {scan.stats.seconds}s</span>}
+          {scan.previous_scan && scan.diff && (
+            <Link href={`/scan/${scan.previous_scan.id}`} className="hover:text-ink">
+              Since last scan: {scan.diff.new} new, {scan.diff.resolved} resolved
+            </Link>
+          )}
         </p>
       </div>
     </header>

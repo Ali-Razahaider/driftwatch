@@ -21,6 +21,7 @@ export type Vuln = {
 
 export type Finding = {
   id: number;
+  is_new?: boolean;
   category: "break" | "security";
   state: string;
   severity: string;
@@ -84,6 +85,8 @@ export type Scan = {
   created_at: string | null;
   finished_at: string | null;
   findings?: Finding[];
+  previous_scan?: { id: string; finished_at: string | null; grade?: string } | null;
+  diff?: { new: number; resolved: number };
 };
 
 export type Retirement = {
