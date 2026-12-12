@@ -142,6 +142,9 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
     emit(scan_id, "Breaks", f"Checking code and config against {len(deps):,} retirements from "
          f"{len({d['platform'] for d in deps})} vendors")
     matcher = B.Matcher(deps, today, settings.horizon_days)
+    by_platform: dict[str, dict] = {}
+    for dd in deps:
+        by_platform.setdefault(dd["platform"], {})[dd["identifier"]] = (dd["shutdown_on"], dd.get("replacement") or "")
     break_findings = B.scan_tree(workdir, files, matcher)
     break_rows = []
     for bf in break_findings:
@@ -169,7 +172,7 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
         break_rows.append(dict(
             category="break", fingerprint=B.fingerprint("break", d["platform"], d["identifier"]), state=state, severity=sev,
             title=title, identifier=d["identifier"], vendor=d["platform"], deadline=when,
-            fix=(f"Switch to {d['replacement']}" if d.get("replacement") else ""), quote=d.get("quote", ""), source_url=d.get("source_url", ""),
+            fix=_fix_text(d, by_platform.get(d["platform"], {}), today), quote=d.get("quote", ""), source_url=d.get("source_url", ""),
             locations=[{"path": h.path, "line": h.line, "code": h.code, "scope": h.scope, "strength": h.strength} for h in hits[:20]],
             details={"kind": d["kind"], "behavior": d.get("behavior"), "scope": scope, "hardcoded": hard, "days_left": days_left,
                      "platform_label": label, "occurrences": len(bf.hits)},
@@ -338,6 +341,20 @@ def _pipeline(scan_id: int, full_name: str, ref: str, workdir: Path, deps: list[
         from app.tasks.notify import after_watch_scan
         after_watch_scan.delay(scan_id)
     return {"scan_id": scan_id, "grade": summary["grade"]}
+
+
+def _fix_text(d: dict, info: dict, today: date) -> str:
+    repl = (d.get("replacement") or "").strip()
+    if not repl:
+        return ""
+    target, hops = B.live_replacement(repl, info, today, skip={d["identifier"]})
+    if target and hops:
+        return f"Switch to {target} (the vendor's suggested {hops[0]} has since been retired too)"
+    if target:
+        return f"Switch to {target}"
+    if hops:
+        return f"The vendor suggested {hops[0]}, which has since been retired too. Pick a current model."
+    return f"Vendor guidance: {repl}"
 
 
 def _load_advisories(ids: list[str]) -> dict[str, dict]:
