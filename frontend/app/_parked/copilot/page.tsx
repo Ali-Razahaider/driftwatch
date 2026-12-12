@@ -32,6 +32,7 @@ export default function CopilotPage() {
 function Copilot() {
   const params = useSearchParams();
   const scanId = params.get("scan");
+  const initialQ = params.get("q");
   const [convs, setConvs] = useState<Conv[]>([]);
   const [convId, setConvId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -44,6 +45,14 @@ function Copilot() {
     api<Conv[]>("/api/chat/conversations").then(setConvs).catch(() => {});
   }, []);
   useEffect(loadConvs, [loadConvs]);
+  const askedRef = useRef(false);
+  useEffect(() => {
+    if (initialQ && !askedRef.current) {
+      askedRef.current = true;
+      send(initialQ);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQ]);
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [messages]);
@@ -117,7 +126,7 @@ function Copilot() {
     <div className="mx-auto grid h-[calc(100dvh-3.5rem)] max-w-6xl grid-cols-1 md:grid-cols-[230px_minmax(0,1fr)]">
       {/* history */}
       <aside className="hidden flex-col border-r border-line py-4 pr-3 pl-4 md:flex">
-        <button onClick={newChat} className="flex items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-sm font-semibold hover:border-ink-3">
+        <button onClick={newChat} className="flex items-center gap-2 rounded-full bg-panel px-4 py-2 text-sm ring-1 ring-line font-semibold hover:border-ink-3">
           <MessageSquarePlus className="h-4 w-4" /> New chat
         </button>
         <nav className="mt-4 flex-1 space-y-0.5 overflow-y-auto">
@@ -156,7 +165,7 @@ function Copilot() {
               e.preventDefault();
               send(input);
             }}
-            className="mx-auto flex max-w-3xl items-end gap-2 rounded-xl border border-line bg-panel p-2 focus-within:border-ink-3"
+            className="mx-auto flex max-w-3xl items-end gap-2 rounded-[22px] bg-panel p-2 shadow-[0_0_0_1px_var(--color-line),0_12px_32px_-18px_rgba(15,20,25,.3)] focus-within:shadow-[0_0_0_2px_var(--color-ink)]"
           >
             <label htmlFor="ask" className="sr-only">
               Ask Copilot
@@ -180,7 +189,7 @@ function Copilot() {
               type="submit"
               disabled={busy || !input.trim()}
               aria-label="Send"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ink text-white disabled:bg-line disabled:text-ink-3"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-fuse text-white disabled:bg-line disabled:text-ink-3"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
             </button>
@@ -196,7 +205,7 @@ function EmptyState({ scanId, onPick }: { scanId: string | null; onPick: (q: str
   const picks = scanId ? ["What should I fix first?", "Explain the most urgent finding", "Find the migration guide for the retired models"] : SUGGESTIONS;
   return (
     <div className="pt-6 sm:pt-12">
-      <h1 className="text-3xl font-semibold tracking-tight">Ask Copilot</h1>
+      <h1 className="display text-[2.6rem] font-semibold sm:text-[3.2rem]">Ask Copilot</h1>
       <p className="mt-2 max-w-xl text-ink-2">
         {scanId ? (
           <>
@@ -209,7 +218,7 @@ function EmptyState({ scanId, onPick }: { scanId: string | null; onPick: (q: str
       </p>
       <div className="mt-8 grid gap-2 sm:grid-cols-2">
         {picks.map((q) => (
-          <button key={q} onClick={() => onPick(q)} className="rounded-xl border border-line bg-panel px-4 py-3 text-left text-[15px] text-ink-2 hover:border-ink-3 hover:text-ink">
+          <button key={q} onClick={() => onPick(q)} className="rounded-2xl bg-panel shadow-[0_0_0_1px_var(--color-line)] px-4 py-3 text-left text-[15px] text-ink-2 hover:border-ink-3 hover:text-ink">
             {q}
           </button>
         ))}
@@ -222,7 +231,7 @@ function MessageView({ m }: { m: Msg }) {
   if (m.role === "user")
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-2xl rounded-br-md bg-ink px-4 py-2.5 text-[15px] whitespace-pre-wrap text-white">{m.content}</div>
+        <div className="max-w-[85%] rounded-[20px] rounded-br-md bg-ink px-4 py-2.5 text-[15px] whitespace-pre-wrap text-white">{m.content}</div>
       </div>
     );
   return (

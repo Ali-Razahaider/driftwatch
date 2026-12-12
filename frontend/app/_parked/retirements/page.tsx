@@ -15,6 +15,7 @@ export default function RetirementsPage() {
   const [q, setQ] = useState("");
   const [platform, setPlatform] = useState("");
   const [windowSel, setWindowSel] = useState<"upcoming" | "past" | "all">("upcoming");
+  const [kind, setKind] = useState<"" | "model" | "runtime" | "action">("");
   const [open, setOpen] = useState<string | null>(null);
   const [changes, setChanges] = useState<Change[]>([]);
 
@@ -30,6 +31,7 @@ export default function RetirementsPage() {
     const needle = q.trim().toLowerCase();
     return all
       .filter((r) => !platform || r.platform === platform)
+      .filter((r) => !kind || (kind === "runtime" ? r.kind === "runtime" || r.kind === "language" : kind === "model" ? !["runtime", "language", "action"].includes(r.kind) : r.kind === kind))
       .filter((r) => !needle || r.identifier.toLowerCase().includes(needle) || r.replacement.toLowerCase().includes(needle))
       .filter((r) => {
         const d = daysUntil(r.shutdown_on);
@@ -41,26 +43,26 @@ export default function RetirementsPage() {
         const da = a.shutdown_on || "9999", db = b.shutdown_on || "9999";
         return windowSel === "past" ? db.localeCompare(da) : da.localeCompare(db);
       });
-  }, [all, q, platform, windowSel]);
+  }, [all, q, platform, windowSel, kind]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-6xl px-4 pt-12 pb-10 sm:px-6 sm:pt-16">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-start">
         <div className="min-w-0">
-          <h1 className="text-[2.2rem] leading-tight font-semibold tracking-tight">Retirements</h1>
+          <h1 className="display text-[2.6rem] font-semibold sm:text-[3.4rem]">Retirements</h1>
           <p className="mt-3 max-w-md leading-relaxed text-ink-2">
             Every AI model, runtime and CI action we track, with the shutdown date and a quote from the vendor&apos;s own page. Defuse re-reads these pages
             daily.
           </p>
           {stats && (
-            <dl className="mt-6 grid max-w-md grid-cols-3 gap-px overflow-hidden rounded-xl border border-line bg-line">
+            <dl className="mt-6 grid max-w-md grid-cols-3 gap-3">
               {[
                 [stats.total, "tracked"],
                 [stats.upcoming, "upcoming"],
                 [stats.sources, "vendor pages"],
               ].map(([n, l]) => (
-                <div key={l} className="bg-panel px-4 py-3">
-                  <dd className="text-2xl font-semibold">{n}</dd>
+                <div key={l} className="rounded-2xl bg-panel px-4 py-3 shadow-[0_0_0_1px_var(--color-line)]">
+                  <dd className="display text-3xl font-semibold">{n}</dd>
                   <dt className="text-xs text-ink-3">{l}</dt>
                 </div>
               ))}
@@ -91,22 +93,31 @@ export default function RetirementsPage() {
             )}
           </div>
         </div>
-        {stats ? <div className="min-w-0"><DeparturesBoard rows={stats.next.slice(0, 6)} title="Next departures" compact /></div> : <div className="board h-72 animate-pulse" />}
+        {stats ? <div className="min-w-0"><DeparturesBoard rows={stats.next.slice(0, 6)} title="Shutting down next" /></div> : <div className="h-72 animate-pulse rounded-2xl bg-panel" />}
       </div>
 
       {/* filters */}
       <div className="mt-12 flex flex-col gap-3 md:flex-row md:items-center">
-        <div className="flex flex-1 items-center gap-2 rounded-lg border border-line bg-panel px-3 focus-within:border-ink-3">
+        <div className="flex flex-1 items-center gap-2 rounded-full bg-panel px-4 ring-1 ring-line focus-within:ring-ink">
           <Search className="h-4 w-4 text-ink-3" aria-hidden />
           <label htmlFor="q" className="sr-only">
             Search
           </label>
           <input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a model or runtime, e.g. gpt-4o or python3.9" className="w-full bg-transparent py-2 font-mono text-sm outline-none placeholder:font-sans placeholder:text-ink-3" />
         </div>
+        <label htmlFor="kind" className="sr-only">
+          Type
+        </label>
+        <select id="kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className="rounded-full bg-panel px-4 py-2 text-sm ring-1 ring-line">
+          <option value="">All types</option>
+          <option value="model">AI models and APIs</option>
+          <option value="runtime">Runtimes and languages</option>
+          <option value="action">CI actions</option>
+        </select>
         <label htmlFor="platform" className="sr-only">
           Vendor
         </label>
-        <select id="platform" value={platform} onChange={(e) => setPlatform(e.target.value)} className="rounded-lg border border-line bg-panel px-3 py-2 text-sm">
+        <select id="platform" value={platform} onChange={(e) => setPlatform(e.target.value)} className="rounded-full bg-panel px-4 py-2 text-sm ring-1 ring-line">
           <option value="">All vendors</option>
           {stats?.platforms.map((p) => (
             <option key={p.platform} value={p.platform}>
@@ -114,9 +125,9 @@ export default function RetirementsPage() {
             </option>
           ))}
         </select>
-        <div className="flex rounded-lg border border-line bg-panel p-0.5 text-sm">
+        <div className="flex rounded-full bg-panel p-1 text-sm ring-1 ring-line">
           {(["upcoming", "past", "all"] as const).map((w) => (
-            <button key={w} onClick={() => setWindowSel(w)} className={cx("rounded-md px-3 py-1.5 font-medium capitalize", windowSel === w ? "bg-ink text-white" : "text-ink-2")}>
+            <button key={w} onClick={() => setWindowSel(w)} className={cx("rounded-full px-3.5 py-1.5 font-medium capitalize", windowSel === w ? "bg-ink text-white" : "text-ink-2")}>
               {w === "past" ? "Already retired" : w}
             </button>
           ))}
@@ -124,7 +135,7 @@ export default function RetirementsPage() {
       </div>
 
       {/* table */}
-      <div className="mt-4 overflow-hidden rounded-xl border border-line bg-panel">
+      <div className="mt-4 overflow-hidden rounded-2xl bg-panel shadow-[0_0_0_1px_var(--color-line)]">
         {all === null ? (
           <div className="flex justify-center py-16 text-ink-3">
             <Spinner />
@@ -149,7 +160,7 @@ export default function RetirementsPage() {
                 return (
                   <Fragment key={key}>
                     <tr onClick={() => setOpen(open === key ? null : key)} className="cursor-pointer hover:bg-bg">
-                      <td className="px-4 py-2.5 font-mono text-[13px] break-all">{r.identifier}</td>
+                      <td className="px-4 py-2.5 font-mono text-[13px] break-all">{r.kind === "language" ? `${PLATFORM_LABEL[r.platform]} ${r.identifier}` : r.identifier}</td>
                       <td className="hidden px-4 py-2.5 text-ink-2 sm:table-cell">{PLATFORM_LABEL[r.platform] || r.platform}</td>
                       <td className="px-4 py-2.5 whitespace-nowrap">
                         <span className={cx("mr-2 inline-block h-2 w-2 rounded-full", st.label === "DEPARTED" ? "bg-red" : st.label === "REROUTED" ? "bg-violet" : st.label === "FINAL CALL" ? "bg-orange" : st.label === "BOARDING" ? "bg-amber" : "bg-green")} aria-hidden />
