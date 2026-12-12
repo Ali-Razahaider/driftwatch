@@ -186,3 +186,16 @@ export function compact(n: number | undefined): string {
 export function githubLine(repo: string, sha: string, loc: Location): string {
   return `https://github.com/${repo}/blob/${sha || "HEAD"}/${loc.path}#L${loc.line}`;
 }
+
+/** Vendor quotes are often a markdown table row; render cells as "a · b · c". */
+export function cleanQuote(q: string): string {
+  const t = q.trim();
+  if (t.startsWith("|") || (t.match(/\|/g) || []).length >= 2) {
+    return t
+      .split("|")
+      .map((c) => c.replace(/[`*]/g, "").trim())
+      .filter(Boolean)
+      .join(" · ");
+  }
+  return t.replace(/[`*]/g, "").replace(/\s+/g, " ");
+}

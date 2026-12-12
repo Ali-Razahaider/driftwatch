@@ -2,7 +2,7 @@
 
 import { Check, ChevronDown, Copy, ExternalLink, Quote, ShieldAlert } from "lucide-react";
 import { useState } from "react";
-import { api, fmtDate, githubLine, type Finding, type Location, type Vuln } from "@/lib/api";
+import { api, cleanQuote, fmtDate, githubLine, type Finding, type Location, type Vuln } from "@/lib/api";
 import { FixPanel } from "./FixPanel";
 import { Button, cx, Notice, StateChip } from "./ui";
 
@@ -64,7 +64,7 @@ export function BreakCard({ f, repo, sha }: { f: Finding; repo: string; sha: str
         <blockquote className="mt-3 flex gap-2 text-sm text-ink-2">
           <Quote className="mt-0.5 h-4 w-4 shrink-0 text-ink-3" aria-hidden />
           <span>
-            <span className="italic">{f.quote.replace(/[|`*]/g, " ").replace(/\s+/g, " ").trim()}</span>{" "}
+            <span className="italic">{cleanQuote(f.quote)}</span>{" "}
             {f.source_url && (
               <a href={f.source_url} target="_blank" rel="noreferrer" className="whitespace-nowrap text-blue not-italic hover:underline">
                 {d.platform_label} docs

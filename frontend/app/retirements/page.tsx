@@ -4,7 +4,7 @@ import { ExternalLink, Search } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { DeparturesBoard } from "@/components/Board";
 import { cx, Spinner } from "@/components/ui";
-import { api, daysUntil, departureStatus, fmtDate, PLATFORM_LABEL, type Retirement } from "@/lib/api";
+import { api, cleanQuote, daysUntil, departureStatus, fmtDate, PLATFORM_LABEL, type Retirement } from "@/lib/api";
 
 type Stats = { total: number; upcoming: number; platforms: { platform: string; count: number }[]; next: Retirement[]; sources: number; last_refresh: string | null };
 
@@ -136,7 +136,7 @@ export default function RetirementsPage() {
                     {open === key && (
                       <tr className="bg-bg">
                         <td colSpan={4} className="px-4 pt-1 pb-4">
-                          <p className="text-sm text-ink-2 italic">&ldquo;{r.quote.replace(/[|`*]/g, " ").replace(/\s+/g, " ").trim()}&rdquo;</p>
+                          <p className="text-sm text-ink-2 italic">&ldquo;{cleanQuote(r.quote)}&rdquo;</p>
                           <a href={r.source_url} target="_blank" rel="noreferrer" className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-blue hover:underline">
                             Source <ExternalLink className="h-3 w-3" />
                           </a>
