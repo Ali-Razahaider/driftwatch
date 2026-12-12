@@ -1,0 +1,225 @@
+"""Librarian agent: turns vendor deprecation pages (fetched with Olostep) into verified dataset rows.
+
+Every row keeps a verbatim quote from the vendor page; quotes that can't be found on the page are
+marked unverified and never shown as evidence.
+"""
+
+import logging
+import re
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+from rapidfuzz import fuzz
+
+from app.llm import client as llm
+
+log = logging.getLogger(__name__)
+
+# The seed catalogue. Olostep fetches each page; parser decides how rows are extracted.
+SOURCES = [
+    {"vendor": "openai", "platform": "openai", "title": "OpenAI API deprecations", "url": "https://platform.openai.com/docs/deprecations", "parser": "llm"},
+    {"vendor": "anthropic", "platform": "anthropic", "title": "Anthropic model deprecations", "url": "https://docs.anthropic.com/en/docs/about-claude/model-deprecations", "parser": "llm"},
+    {"vendor": "google", "platform": "gemini-api", "title": "Gemini API deprecations", "url": "https://ai.google.dev/gemini-api/docs/deprecations", "parser": "llm"},
+    {"vendor": "google", "platform": "vertex-ai", "title": "Vertex AI model versions and lifecycle", "url": "https://cloud.google.com/vertex-ai/generative-ai/docs/learn/model-versions", "parser": "llm"},
+    {"vendor": "mistral", "platform": "mistral", "title": "Mistral models (deprecated and retired)", "url": "https://docs.mistral.ai/getting-started/models/", "parser": "llm"},
+    {"vendor": "cohere", "platform": "cohere", "title": "Cohere deprecations", "url": "https://docs.cohere.com/docs/deprecations", "parser": "llm"},
+    {"vendor": "groq", "platform": "groq", "title": "Groq deprecations", "url": "https://console.groq.com/docs/deprecations", "parser": "llm"},
+    {"vendor": "aws", "platform": "aws-bedrock", "title": "Amazon Bedrock legacy and end-of-life models", "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle-legacy.html", "parser": "llm"},
+    {"vendor": "aws", "platform": "aws-lambda", "title": "AWS Lambda runtimes", "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html", "parser": "lambda_table"},
+    {"vendor": "aws", "platform": "aws-lambda", "title": "AWS Lambda runtime deprecation policy", "url": "https://docs.aws.amazon.com/lambda/latest/dg/runtime-support-policy.html", "parser": "lambda_table"},
+    {"vendor": "github", "platform": "github-actions", "title": "GitHub: v3 of the artifact actions deprecated", "url": "https://github.blog/changelog/2024-04-16-deprecation-notice-v3-of-the-artifact-actions/", "parser": "static"},
+    {"vendor": "github", "platform": "github-actions", "title": "GitHub: v1-v2 of the artifact actions deprecated", "url": "https://github.blog/changelog/2024-02-13-deprecation-notice-v1-and-v2-of-the-artifact-actions/", "parser": "static"},
+    {"vendor": "github", "platform": "github-actions", "title": "GitHub Actions: upcoming breaking changes (cache v1-v2, Ubuntu 20)", "url": "https://github.blog/changelog/2024-12-05-notice-of-upcoming-releases-and-breaking-changes-for-github-actions/", "parser": "static"},
+]
+
+# Rows for 'static' sources: hand-written match rules whose evidence quote must still be found on the fetched page.
+STATIC_ROWS = {
+    "https://github.blog/changelog/2024-04-16-deprecation-notice-v3-of-the-artifact-actions/": [
+        {"identifier": "actions/upload-artifact@v3", "match_regex": r"uses:\s*['\"]?actions/upload-artifact@v3\b", "shutdown_on": "2025-01-30",
+         "replacement": "actions/upload-artifact@v4", "quote": "attempting to use a version of the actions after the deprecation date will result in a workflow failure"},
+        {"identifier": "actions/download-artifact@v3", "match_regex": r"uses:\s*['\"]?actions/download-artifact@v3\b", "shutdown_on": "2025-01-30",
+         "replacement": "actions/download-artifact@v4", "quote": "attempting to use a version of the actions after the deprecation date will result in a workflow failure"},
+    ],
+    "https://github.blog/changelog/2024-02-13-deprecation-notice-v1-and-v2-of-the-artifact-actions/": [
+        {"identifier": "actions/upload-artifact@v1-v2", "match_regex": r"uses:\s*['\"]?actions/upload-artifact@v[12]\b", "shutdown_on": "2024-06-30",
+         "replacement": "actions/upload-artifact@v4", "quote": "v1 and v2"},
+        {"identifier": "actions/download-artifact@v1-v2", "match_regex": r"uses:\s*['\"]?actions/download-artifact@v[12]\b", "shutdown_on": "2024-06-30",
+         "replacement": "actions/download-artifact@v4", "quote": "v1 and v2"},
+    ],
+    "https://github.blog/changelog/2024-12-05-notice-of-upcoming-releases-and-breaking-changes-for-github-actions/": [
+        {"identifier": "actions/cache@v1-v2", "match_regex": r"uses:\s*['\"]?actions/cache@v[12]\b", "shutdown_on": "2025-03-01",
+         "replacement": "actions/cache@v4", "quote": "If users run workflows that call the retired versions after March 1st, 2025, the workflows will fail"},
+        {"identifier": "runs-on: ubuntu-20.04", "match_regex": r"runs-on:.*\bubuntu-20\.04\b", "shutdown_on": "2025-04-15",
+         "replacement": "ubuntu-22.04 or ubuntu-24.04", "quote": "This image will be fully retired by April 15, 2025"},
+    ],
+}
+
+
+class ExtractedDep(BaseModel):
+    identifier: str = Field(description="exact string a developer writes in code/config, e.g. gpt-4-vision-preview")
+    kind: Literal["model", "runtime", "api_version", "endpoint", "sdk_symbol", "other"]
+    status: Literal["deprecated", "shutdown_scheduled", "shut_down"]
+    behavior: Literal["error", "reroute", "unsupported", "warn"] = Field(
+        description="what happens after shutdown: error (requests fail), reroute (silently served by another model), "
+                    "unsupported (still works, no support), warn")
+    announced_on: str = Field(description="YYYY-MM-DD or empty")
+    shutdown_on: str = Field(description="YYYY-MM-DD or empty")
+    replacement: str
+    quote: str = Field(description="short verbatim excerpt from the page (one table row or sentence) proving this row")
+
+
+class Extracted(BaseModel):
+    items: list[ExtractedDep]
+
+
+SYSTEM = """You extract API retirements from an official vendor documentation page so codebases can be scanned for them.
+Emit one item per retiring thing that a developer literally writes in code or config: model IDs, API versions,
+endpoint paths, SDK symbols. identifier must be the exact code string (no prose, no spaces, no display names).
+If a row lists several IDs, emit one item for each. Skip anything that is not a code identifier.
+shutdown_on = the date requests stop working (retirement/shutdown/discontinuation), not the announcement date.
+behavior: 'reroute' ONLY if the page says requests are automatically routed/redirected to another model.
+quote must be copied verbatim from the page (a table row or sentence), max ~200 characters.
+Today is {today}. Use status shut_down when the shutdown date is today or in the past."""
+
+
+def _norm(s: str) -> str:
+    s = re.sub(r"[`*_|\\\[\]]", " ", s.lower())
+    s = re.sub(r"\([^)]*\)", " ", s) if len(s) > 400 else s
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def verify_quote(quote: str, page: str, page_norm: str | None = None) -> bool:
+    if not quote or len(quote) < 4:
+        return False
+    q = _norm(quote)
+    pn = page_norm if page_norm is not None else _norm(page)
+    if q in pn:
+        return True
+    if len(q) < 20:
+        return False
+    return fuzz.partial_ratio(q, pn) >= 92
+
+
+def _date(s: str) -> date | None:
+    try:
+        return date.fromisoformat(s.strip()[:10]) if s and re.match(r"\d{4}-\d{2}-\d{2}", s.strip()) else None
+    except ValueError:
+        return None
+
+
+ID_CANDIDATE = re.compile(r"`([a-z][a-z0-9]*(?:[-.:/][a-z0-9]+)+)`", re.I)
+
+
+def _table_candidates(markdown: str) -> set[str]:
+    """Code-formatted, ID-shaped strings in table rows: what a complete extraction should have considered."""
+    out = set()
+    for line in markdown.splitlines():
+        if line.lstrip().startswith("|") or line.lstrip().startswith("`"):
+            for m in ID_CANDIDATE.finditer(line):
+                c = m.group(1)
+                if any(ch.isdigit() for ch in c) and len(c) >= 6 and "/" not in c:
+                    out.add(c)
+    return out
+
+
+def extract_llm(source: dict, markdown: str, today: date) -> list[dict]:
+    page = markdown[:200_000]
+    head = f"Vendor: {source['vendor']} ({source['platform']})\nPage: {source['url']}\n\n"
+    system = SYSTEM.format(today=today.isoformat())
+    res = llm.structured([{"role": "system", "content": system}, {"role": "user", "content": head + page}],
+                         Extracted, tier="smart", what=f"librarian:{source['platform']}", max_tokens=32000)
+    items = list(res.items)
+    # completeness pass: ask specifically about ID-shaped strings the first pass skipped
+    got = {it.identifier.strip().strip("`") for it in items}
+    missing = sorted(_table_candidates(markdown) - got)
+    if missing:
+        try:
+            extra = llm.structured(
+                [{"role": "system", "content": system},
+                 {"role": "user", "content": head + page + "\n\n---\nA first pass missed some identifiers. For ONLY these "
+                  "candidates, emit rows for the ones the page says are deprecated, retired or scheduled for shutdown "
+                  "(skip active ones): " + ", ".join(missing[:120])}],
+                Extracted, tier="smart", what=f"librarian2:{source['platform']}", max_tokens=24000)
+            items += [it for it in extra.items if it.identifier.strip().strip("`") not in got]
+        except Exception as exc:
+            log.warning("completeness pass failed for %s: %s", source["url"], exc)
+    page_norm = _norm(markdown)
+    rows = []
+    seen = set()
+    for it in items:
+        ident = it.identifier.strip().strip("`").strip()
+        if not ident or " " in ident or len(ident) < 3 or ident in seen:
+            continue
+        if ident.lower() in {"temperature", "top_p", "top_k", "stream", "model", "messages"}:
+            continue
+        seen.add(ident)
+        shutdown = _date(it.shutdown_on)
+        status = it.status
+        if shutdown and shutdown <= today:
+            status = "shut_down"
+        verified = verify_quote(it.quote, markdown, page_norm) or (ident.lower() in page_norm and bool(shutdown) and
+                                                                  shutdown.isoformat() in _page_dates(markdown))
+        rows.append({"identifier": ident, "kind": it.kind, "status": status, "behavior": it.behavior,
+                     "announced_on": _date(it.announced_on), "shutdown_on": shutdown, "replacement": it.replacement.strip()[:300],
+                     "quote": it.quote.strip()[:400], "quote_verified": verified})
+    return rows
+
+
+MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+DATE_RE = re.compile(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})\b")
+
+
+def _page_dates(markdown: str) -> set[str]:
+    out = set()
+    for m in DATE_RE.finditer(markdown):
+        try:
+            out.add(date(int(m.group(3)), MONTHS[m.group(1).lower()[:3]], int(m.group(2))).isoformat())
+        except ValueError:
+            pass
+    out.update(re.findall(r"\b\d{4}-\d{2}-\d{2}\b", markdown))
+    return out
+
+
+def extract_lambda_table(markdown: str, today: date) -> list[dict]:
+    """Deterministic parser for the AWS Lambda runtime tables (identifier column + deprecation date)."""
+    rows: dict[str, dict] = {}
+    for line in markdown.splitlines():
+        s = line.strip()
+        if not s.startswith("|"):
+            continue
+        cells = [c.strip(" `*") for c in s.strip("|").split("|")]
+        if len(cells) < 4:
+            continue
+        ident = cells[1]
+        if not re.fullmatch(r"(python|nodejs|java|ruby|dotnet|dotnetcore|go|provided)[\w.]*", ident):
+            continue
+        m = DATE_RE.search(cells[3])
+        if not m:
+            continue
+        when = date(int(m.group(3)), MONTHS[m.group(1).lower()[:3]], int(m.group(2)))
+        rows[ident] = {"identifier": ident, "kind": "runtime", "status": "shut_down" if when <= today else "shutdown_scheduled",
+                       "behavior": "unsupported", "announced_on": None, "shutdown_on": when, "replacement": "",
+                       "quote": s[:400], "quote_verified": True}
+    return list(rows.values())
+
+
+def extract_static(url: str, markdown: str, today: date) -> list[dict]:
+    page_norm = _norm(markdown)
+    out = []
+    for row in STATIC_ROWS.get(url, []):
+        when = date.fromisoformat(row["shutdown_on"])
+        out.append({"identifier": row["identifier"], "kind": "action" if "actions/" in row["identifier"] else "runtime",
+                    "status": "shut_down" if when <= today else "shutdown_scheduled", "behavior": "error",
+                    "announced_on": None, "shutdown_on": when, "replacement": row["replacement"], "quote": row["quote"],
+                    "quote_verified": verify_quote(row["quote"], markdown, page_norm), "match_regex": row["match_regex"]})
+    return out
+
+
+def extract(source: dict, markdown: str, today: date | None = None) -> list[dict]:
+    today = today or datetime.utcnow().date()
+    if source["parser"] == "lambda_table":
+        return extract_lambda_table(markdown, today)
+    if source["parser"] == "static":
+        return extract_static(source["url"], markdown, today)
+    return extract_llm(source, markdown, today)

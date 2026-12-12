@@ -1,0 +1,26 @@
+[project]
+name = "defuse"
+version = "0.1.0"
+description = "Defuse — find the time bombs in your stack. Powered by Olostep."
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "sqlalchemy>=2.0.36",
+  "psycopg[binary]>=3.2",
+  "celery[redis]>=5.4",
+  "redis>=5.2",
+  "flower>=2.0",
+  "httpx>=0.28",
+  "openai>=1.57",
+  "pydantic>=2.10",
+  "pydantic-settings>=2.6",
+  "email-validator>=2.2",
+  "rapidfuzz>=3.10",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

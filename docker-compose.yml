@@ -1,0 +1,115 @@
+name: defuse
+
+x-backend: &backend
+  build: ./backend
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql+psycopg://defuse:${POSTGRES_PASSWORD:-defuse}@postgres:5432/defuse
+    REDIS_URL: redis://redis:6379/0
+    WORKSPACE_DIR: /workspace
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    migrate: { condition: service_completed_successfully }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: defuse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-defuse}
+      POSTGRES_DB: defuse
+    volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["127.0.0.1:5434:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U defuse -d defuse"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    ports: ["127.0.0.1:6381:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    build: ./backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://defuse:${POSTGRES_PASSWORD:-defuse}@postgres:5432/defuse
+      REDIS_URL: redis://redis:6379/0
+    command: ["python", "-m", "app.migrate"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    <<: *backend
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    ports: ["127.0.0.1:8002:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker-scan:
+    <<: *backend
+    command: ["celery", "-A", "app.celery_app", "worker", "-Q", "scan", "--pool", "threads", "--concurrency", "6", "-n", "scan@%h", "--loglevel", "INFO"]
+    volumes: [workspace:/workspace]
+    stop_grace_period: 2m
+
+  worker-web:
+    <<: *backend
+    command: ["celery", "-A", "app.celery_app", "worker", "-Q", "web", "--pool", "threads", "--concurrency", "8", "-n", "web@%h", "--loglevel", "INFO"]
+    stop_grace_period: 2m
+
+  worker-llm:
+    <<: *backend
+    command: ["celery", "-A", "app.celery_app", "worker", "-Q", "llm", "--pool", "threads", "--concurrency", "4", "-n", "llm@%h", "--loglevel", "INFO"]
+    stop_grace_period: 2m
+
+  beat:
+    <<: *backend
+    command: ["celery", "-A", "app.celery_app", "beat", "--loglevel", "INFO", "--schedule", "/tmp/celerybeat-schedule"]
+
+  flower:
+    <<: *backend
+    command: ["celery", "-A", "app.celery_app", "flower", "--port=5555", "--url_prefix="]
+    ports: ["127.0.0.1:5556:5555"]
+
+  web:
+    build: ./frontend
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      NEXT_PUBLIC_SITE_URL: ${APP_URL:-http://localhost:8090}
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  caddy:
+    image: caddy:2-alpine
+    ports: ["${HTTP_PORT:-8090}:80"]
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro]
+    depends_on: [api, web]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  workspace:
