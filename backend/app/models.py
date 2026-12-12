@@ -229,3 +229,17 @@ class Message(Base):
     steps: Mapped[list] = mapped_column(JSONB, default=list)  # tool calls shown in the UI
     sources: Mapped[list] = mapped_column(JSONB, default=list)  # [{title, url}]
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class DeprecationChange(Base):
+    """What the Librarian noticed changing on a vendor page (new retirement, moved date, new status)."""
+
+    __tablename__ = "deprecation_changes"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    platform: Mapped[str] = mapped_column(String(60), index=True)
+    identifier: Mapped[str] = mapped_column(String(200))
+    change: Mapped[str] = mapped_column(String(30))  # added | date_changed | status_changed
+    old_value: Mapped[str] = mapped_column(Text, default="")
+    new_value: Mapped[str] = mapped_column(Text, default="")
+    source_url: Mapped[str] = mapped_column(Text, default="")
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
