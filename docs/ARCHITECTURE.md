@@ -63,7 +63,7 @@
 3. Rows upserted; a verified row is never overwritten by an unverified reading.
 
 **Scan (worker-scan, one task per scan, ~5–90 s)**
-Fetcher → Inventory → Breaks → Advisories (OSV batch, KEV, EPSS) → Analyst (top N, cached) → Reach → Verdict.
+Fetcher → Inventory → Breaks → Contracts (verified vendor rules per LLM call) → Advisories (OSV batch, KEV, EPSS) → Analyst (top N, cached) → Reach → Verdict.
 Every step publishes events to `scan:{id}` (Redis pub/sub) and persists them (replayable SSE).
 
 **Watch (daily)** re-scans watched repos, diffs finding fingerprints against the previous scan, and delivers only what's new (signed webhook, Google Chat, Slack).

@@ -1,62 +1,46 @@
 # Defuse
 
-**Find the time bombs in your code.**
+**Your LLM calls are dependencies. Nothing checks them.**
 
-AI models, runtimes and CI actions get retired every month, and code that calls them breaks without warning. Defuse scans a GitHub repo and shows:
+Vendors retire models and change what each model accepts every few months. Your code finds out in production. Defuse reads every call to OpenAI, Anthropic and Gemini in a GitHub repo and flags three kinds of break, at the exact line, with the vendor's own words and the fix:
 
-- **What will break.** Retired or retiring AI models (OpenAI, Anthropic, Gemini API, Vertex AI, Mistral, Cohere, Groq, Bedrock), AWS Lambda runtimes and GitHub Actions, at the exact file and line, with a verified quote from the vendor's own notice and the shutdown date.
-- **What can get you hacked.** Only the dependency vulnerabilities that matter: exploited in the wild (CISA KEV), or imported and called by your code.
+- **Rejected.** A newer model refuses a parameter your code sends (`max_tokens` on GPT-5 and o-series, `temperature` on Claude Opus 5.5). Every request returns 400.
+- **Silently ignored.** The request succeeds but the setting does nothing (`temperature` on Gemini 3.6+). No error.
+- **Retired.** The model is shut down or rerouted. Every request returns 404, or a different model answers.
 
-Then it keeps watching. You can also ask **Copilot**, an agent that searches the live web, reads changelogs and checks packages, with sources.
+It also flags retired runtimes and CI actions, and only the dependency vulnerabilities that matter (exploited in the wild, or called by your code). An agent reads your repo at the scanned commit to explain each finding and write the patch.
 
-Built for the Olostep hackathon. Olostep is the web layer: every vendor page, changelog and advisory Defuse reads comes through Olostep.
+Built for the Olostep hackathon. Every vendor page, changelog and advisory Defuse reads comes through Olostep.
 
 ---
 
 ## Why this matters
 
-We validated the problem before building:
+| Evidence (GitHub issues) | 2025 | 2026 |
+|---|---:|---:|
+| `max_tokens` rejected, use `max_completion_tokens` | 367 | 813 |
+| Anthropic `not_found_error` for a Claude model | 75 | 739 |
+| OpenAI "model has been deprecated" | 176 | 558 |
+| temperature not supported for model | 251 | 326 |
 
-| Evidence | Number |
-|---|---|
-| GitHub issues in 2026 with Anthropic's "model not found" error | 739 (about half are retirements, e.g. `claude-sonnet-4-5` retired 30 Nov 2026) |
-| GitHub issues in 2026 with OpenAI's "model has been deprecated" error | 556 |
-| Popular repos (of 99 scanned) that hard-code an API already shut down or retiring within a year | about 1 in 4 |
-| Vulnerable packages in 10 popular repos that the repo's own code never imports | 87% (683 → 91 imported) |
-| Vulnerable packages on CISA's exploited list found in those repos | 2 (e.g. `litellm 1.83.7` in mem0) |
+Does it catch the real thing? Of 21 in-scope repos with an open issue about exactly these errors, Defuse finds the problem in 16 (76%). On 8 popular, healthy LLM repos it raises one production finding. Method and misses: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 
-Real findings from public repos:
+Every contract rule quotes the vendor page it comes from (OpenAI reasoning models via Microsoft Learn, Anthropic migration guides and API versions, Gemini 3.6 notes). Rules are re-read through Olostep and dropped if the quote disappears.
 
-- `google-gemini/gemini-cli` defaults its browser agent to `gemini-2.5-computer-use-preview-10-2025`, which Google lists as shut down on 28 Jul 2026.
-- `browser-use/browser-use` runs its Claude workflow on `claude-opus-4-20250514` (shut down 15 Jun 2026) with fallback `claude-3-5-sonnet-20241022` (shut down 28 Oct 2025).
-- `mem0ai/mem0` pins `litellm 1.83.7`, which has two vulnerabilities CISA lists as actively exploited.
+## Product
 
-Date trackers for model retirements exist; scanners that look at your code barely do. Defuse connects the two, and adds the security signal that actually matters.
-
-## Features
+Two pages, nothing else:
 
 | | |
 |---|---|
-| **Scan** | Paste `owner/repo`. Seven agents work in sequence (live progress over SSE); most scans finish in 5–90 s. |
-| **Report** | Grade (A–F), verdict, countdown to the next shutdown, findings with code links at the exact commit, vendor quotes, fixes. Tests/examples and "mentioned only" lines are separated so the urgent items lead. |
-| **Retirements** | A public, searchable dataset of ~520 retirements across 10 platforms, each with a verified vendor quote. Re-read daily. |
-| **Copilot** | Chat agent with tools: web search, cited web answers, read any page, dataset lookup, package check, scan a repo, read a scan. Streams each tool step. |
-| **Watches** | Daily re-scan; Slack, Google Chat or signed webhook only when something new appears. |
-| **API** | API keys, `/api/v1/scans`, `/api/v1/retirements`, `/api/v1/watches`, `/api/v1/chat`. OpenAPI at `/api/docs`. |
-| **Sharing** | Per-scan social card, README badge, stable `/repo/owner/name` URL. |
+| **Landing** (`/`) | The pitch: a request inspector showing the three failure modes, sourced incidents, real GitHub issues, a replay of a real scan and of the agent at work. |
+| **Scan** (`/scan/{id}`) | Live progress (eight agents, log) → report: grade, verdict, a "Fix first / Lower priority" inbox, and for each finding: why it matters, a request diff (what you send vs what the model accepts), the exact lines, vendor evidence, the fix, a verified patch, and an agent that reads your repo to explain it. |
 
-### v2
+**The agent** has tools to search, read and list files in the scanned repo at the exact commit, read findings, write patches (the Fixer), look up the retirement dataset, check packages against OSV/CISA KEV/EPSS, and search or read the live web through Olostep. It explains what a finding is, why it matters, the evidence, and the fix, and it checks that any replacement it suggests isn't retired too.
 
-| | |
-|---|---|
-| **Suggest a fix** | The Fixer agent reads the affected files at the scanned commit and writes a minimal patch. Every edit is checked against the real file before it's accepted, so the `.patch` always applies. It follows the vendor's replacement chain, so it never suggests a model that has itself been retired (e.g. Groq's `llama3-70b-8192` → `llama-3.3-70b-versatile` is retired too → `openai/gpt-oss-120b`). |
-| **State of the stack** | `/report`: Defuse scans ~40 popular AI and serverless repos weekly and publishes what it finds: share of repos calling a shut-down API, most common retired IDs, worst offenders, all linked to evidence. |
-| **Catalog-aware counting** | Files listing 8+ retired models (model catalogs, registries) are marked as catalogs; headline numbers only count lines that set or pass a retired ID. |
-| **Changes feed** | The Librarian records new retirements and moved dates; shown on `/retirements` and published as RSS (`/api/retirements/feed.xml`). |
-| **New since last scan** | Findings are fingerprinted; a re-scan shows what's new and what was resolved. |
-| **Watching** | `/watching` lists your watched repos with latest grade and delivery status. |
-| **Ask Copilot about a finding** | One click opens Copilot with the migration question pre-filled. |
-| **Status** | `/status`: components, workers, queues, scan latency, Olostep usage, and freshness of every vendor source. |
+**Under the hood (kept for launch, not exposed in the UI):** retirement dataset API, change feed + RSS, State of the stack report, watches with Slack/Google Chat/signed webhooks, API keys and `/api/v1`, status endpoint. See `/api/docs`.
+
+Positioning and messaging: [docs/POSITIONING.md](docs/POSITIONING.md).
 
 ## How Olostep is used
 
@@ -79,7 +63,7 @@ Caddy :8090 ─┬─ /api/* → FastAPI (4 workers): scans, reports (SSE), data
              └─ /*     → Next.js 16 (React 19, Tailwind 4)
 
 Celery workers (Redis broker)
-  worker-scan  queue scan   Fetcher → Inventory → Breaks → Advisories → Analyst → Reach → Verdict
+  worker-scan  queue scan   Fetcher → Inventory → Breaks → Contracts → Advisories → Analyst → Reach → Verdict
   worker-web   queue web    Olostep scrapes/batches, watch deliveries
   worker-llm   queue llm    Librarian (vendor page → verified rows)
   beat                      daily dataset batch refresh, daily watches, housekeeping
@@ -125,6 +109,6 @@ backend/app/
   routers/              scans (+SSE, badge), dataset, chat, developer (keys, v1, watches), system
   agents/fixer.py       patch proposals verified against the scanned commit
   tasks/report.py       State of the stack (curated repos, weekly)
-frontend/               Next.js app: landing, scan report, retirements, report, copilot, watching, status, API docs
+frontend/               Next.js app: landing (the pitch) and the scan/report workspace with the agent
 docker-compose.yml      the whole stack
 ```
