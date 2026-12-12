@@ -158,3 +158,31 @@ def badge(owner: str, name: str, db: Session = Depends(get_db)) -> Response:
         value = f"{sm['grade']} · " + ("no time bombs" if bombs == 0 else f"{bombs} time bomb{'s' if bombs != 1 else ''}")
         svg = _badge("defuse", value, BADGE_COLORS.get(sm["grade"], "#6e7681"))
     return Response(svg, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=3600"})
+
+
+# ---------------------------------------------------------------- Fixer agent
+
+
+@router.post("/findings/{finding_id}/fix")
+def suggest_fix(finding_id: int, request: Request, db: Session = Depends(get_db)) -> dict:
+    from app.agents import fixer
+    from app.models import Finding
+    from app.routers.common import finding_out
+
+    f = db.get(Finding, finding_id)
+    if not f:
+        raise HTTPException(404, "Finding not found")
+    cached = (f.details or {}).get("fix_patch")
+    if cached:
+        return cached
+    throttle(f"fix-ip:{client_ip(request)}", 40)
+    s = db.get(Scan, f.scan_id)
+    repo = db.get(Repo, s.repo_id)
+    try:
+        result = fixer.propose(finding_out(f), repo.display_name or repo.full_name, s.commit_sha)
+    except Exception as exc:
+        raise HTTPException(503, f"The fixer couldn't finish ({type(exc).__name__}). Try again in a minute.")
+    if result.get("patch"):
+        f.details = {**(f.details or {}), "fix_patch": result}
+        db.commit()
+    return result
