@@ -60,5 +60,13 @@ def scan_out(db: Session, s: Scan, with_findings: bool = True) -> dict:
            "report_url": f"{settings.app_url}/scan/{s.public_id}"}
     if with_findings:
         rows = db.scalars(select(Finding).where(Finding.scan_id == s.id).order_by(Finding.rank.desc(), Finding.id)).all()
-        out["findings"] = [finding_out(f) for f in rows]
+        prev = db.scalar(select(Scan).where(Scan.repo_id == s.repo_id, Scan.status == "done", Scan.id < s.id)
+                         .order_by(Scan.id.desc()))
+        old = set(db.scalars(select(Finding.fingerprint).where(Finding.scan_id == prev.id))) if prev else None
+        out["previous_scan"] = {"id": prev.public_id, "finished_at": prev.finished_at.isoformat() if prev.finished_at else None,
+                                "grade": (prev.summary or {}).get("grade")} if prev else None
+        out["findings"] = [dict(finding_out(f), is_new=old is not None and f.fingerprint not in old) for f in rows]
+        if old is not None:
+            current = {f.fingerprint for f in rows}
+            out["diff"] = {"new": sum(1 for f in rows if f.fingerprint not in old), "resolved": len(old - current)}
     return out
