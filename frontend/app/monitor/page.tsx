@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Feed } from "@/components/landing/Feed";
 import { RepoInput } from "@/components/RepoInput";
-import { cx, Mark, Spinner } from "@/components/ui";
+import { cx, Mark, Spinner, Notice } from "@/components/ui";
 import { api } from "@/lib/api";
 
 type Alert = { at: string; headline: string; scan_id: string | null; event: string; findings: { title: string; state: string; severity: string }[] };
@@ -35,10 +35,11 @@ function ago(iso: string | null) {
 
 export default function MonitorPage() {
   const [rows, setRows] = useState<WatchRow[] | null>(null);
+  const [error, setError] = useState("");
   const load = useCallback(() => {
     api<WatchRow[]>("/api/watches")
-      .then(setRows)
-      .catch(() => setRows([]));
+      .then((data) => { setRows(data); setError(""); })
+      .catch(() => setError("Couldn’t load your watch. Your monitored repositories are still saved."));
   }, []);
   useEffect(() => {
     load();
@@ -48,7 +49,7 @@ export default function MonitorPage() {
   }, [load]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-12 sm:px-6 sm:pt-16">
+    <div className="shell application-surface monitor-surface">
       <p className="flex items-center gap-2 text-[14px] font-medium text-ink-2">
         <span className="h-px w-8 bg-ink-3" /> Monitor
       </p>
@@ -57,13 +58,15 @@ export default function MonitorPage() {
         Repos you monitor, re-checked daily and within the hour of a new exploit or retirement. Alerts show only what&apos;s new.
       </p>
 
+      {error && <div className="mt-6" role="alert"><Notice tone="error">{error} <button onClick={load} className="ml-2 underline">Try again</button></Notice></div>}
+      {rows && rows.length > 0 && <div className="watch-metrics"><div><span>Repositories on watch</span><strong>{new Set(rows.map(w => w.repo)).size}</strong></div><div><span>Alerts delivered</span><strong>{rows.reduce((total, w) => total + w.deliveries, 0)}</strong></div><div><span>Delivery issues</span><strong>{rows.filter(w => w.last_error).length}</strong></div></div>}
       <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <section className="min-w-0">
-          {rows === null ? (
+          {rows === null && !error ? (
             <div className="flex justify-center py-16 text-ink-3">
               <Spinner />
             </div>
-          ) : rows.length === 0 ? (
+          ) : rows?.length === 0 ? (
             <div className="rounded-[20px] bg-panel p-8 ring-1 ring-line">
               <Mark animated className="h-12 w-12" />
               <h2 className="wide mt-5 text-[22px] font-semibold">Nothing on watch yet</h2>
@@ -76,7 +79,7 @@ export default function MonitorPage() {
             </div>
           ) : (
             <ul className="space-y-3">
-              {rows.map((w) => (
+              {rows?.map((w) => (
                 <WatchCard key={w.id} w={w} onRemoved={load} />
               ))}
             </ul>
@@ -94,6 +97,7 @@ export default function MonitorPage() {
 function WatchCard({ w, onRemoved }: { w: WatchRow; onRemoved: () => void }) {
   const [busy, setBusy] = useState(false);
   const g = w.latest?.grade;
+  const [error, setError] = useState("");
   return (
     <li className="feed-line overflow-hidden rounded-[20px] bg-panel ring-1 ring-line">
       <div className="flex items-start gap-4 p-5">
@@ -124,8 +128,13 @@ function WatchCard({ w, onRemoved }: { w: WatchRow; onRemoved: () => void }) {
             disabled={busy}
             onClick={async () => {
               setBusy(true);
-              await api(`/api/watches/${w.id}`, { method: "DELETE" }).catch(() => null);
-              onRemoved();
+              setError("");
+              try {
+                await api(`/api/watches/${w.id}`, { method: "DELETE" });
+                onRemoved();
+              } catch {
+                setError("Couldn’t stop monitoring. Please try again.");
+              } finally { setBusy(false); }
             }}
             className="rounded-lg p-2 text-ink-3 hover:bg-red-tint hover:text-red"
           >
@@ -133,6 +142,7 @@ function WatchCard({ w, onRemoved }: { w: WatchRow; onRemoved: () => void }) {
           </button>
         </div>
       </div>
+      {error && <p role="alert" className="px-5 pb-4 text-sm text-red">{error}</p>}
       {w.alerts.filter((a) => a.findings.length).length > 0 && (
         <ul className="divide-y divide-line-2 border-t border-line bg-bg/60 px-5">
           {w.alerts

@@ -128,36 +128,15 @@ export function SiteHeader() {
   const path = usePathname();
   const landing = path === "/";
   return (
-    <header className={cx("sticky top-0 z-30 border-b backdrop-blur-md", landing ? "border-white/10 bg-stage/85 text-white" : "border-line/70 bg-bg/80")}>
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
-        <Link href="/" aria-label={`${BRAND.name} home`}>
-          <Logo dark={landing} />
-        </Link>
-        <nav aria-label="Main navigation" className="flex items-center gap-1 text-[14px]">
-          {(landing
-            ? [
-                ["#problem", "Why"],
-                ["#watch", "The Watch"],
-                ["#how", "How it works"],
-                ["#feed", "Live feed"],
-              ]
-            : []
-          ).map(([h, l]) => (
-            <a key={h} href={h} className={cx("hidden rounded-md px-3 py-1.5 font-medium md:inline", landing ? "text-[#c9d2e0] hover:text-white" : "text-ink-2 hover:text-ink")}>
-              {l}
-            </a>
-          ))}
-          <Link href="/monitor" aria-current={path === "/monitor" ? "page" : undefined} className={cx("rounded-lg px-3 py-2 font-medium", landing ? "text-[#c9d2e0] hover:text-white" : path === "/monitor" ? "bg-panel text-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:text-ink")}>
-            Monitor
-          </Link>
-          <a
-            href={landing ? "#start" : "/#start"}
-            onClick={() => landing && setTimeout(() => document.querySelector<HTMLInputElement>("[data-repo-input]")?.focus(), 450)}
-            className={cx("ml-1 inline-flex items-center gap-2 rounded-full px-4 py-2 font-semibold", landing ? "bg-white text-ink hover:bg-[#e6e8e2]" : "bg-ink text-white hover:bg-[#1d2738]")}
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-signal" /> <span className="sm:hidden">Scan</span><span className="hidden sm:inline">Scan a repo</span>
-          </a>
+    <header className="site-header">
+      <div className="shell header-inner">
+        <Link href="/" aria-label={`${BRAND.name} home`}><Logo /></Link>
+        <nav aria-label="Main navigation">
+          <a href={landing ? "#how" : "/#how"} className="nav-desktop">How it works</a>
+          <a href={landing ? "#proof" : "/#proof"} className="nav-desktop">Why Driftwatch</a>
+          <Link href="/monitor" aria-current={path === "/monitor" ? "page" : undefined}>Monitor</Link>
         </nav>
+        <a href={landing ? "#scan" : "/#scan"} className="header-cta" onClick={() => landing && setTimeout(() => document.querySelector<HTMLInputElement>("#scan [data-repo-input]")?.focus({ preventScroll: true }), 450)}>Scan a repo <span aria-hidden>↗</span></a>
       </div>
     </header>
   );
@@ -165,38 +144,10 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   return (
-    <footer className="mt-28 border-t border-line">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-[1.4fr_1fr_1fr] sm:px-6">
-        <div>
-          <Logo />
-          <p className="mt-3 max-w-sm text-[14px] leading-relaxed text-ink-2">
-            {BRAND.tagline}. Vendor notices read with{" "}
-            <a className="underline decoration-line underline-offset-2 hover:text-ink" href="https://www.olostep.com" target="_blank" rel="noreferrer">
-              Olostep
-            </a>
-            ; vulnerabilities from OSV.dev, CISA KEV and EPSS. Your code is read, never run.
-          </p>
-        </div>
-        <div className="text-[14px]">
-          <p className="font-semibold">Product</p>
-          <ul className="mt-3 space-y-2 text-ink-2">
-            <li><a href="/#watch" className="hover:text-ink">The Watch</a></li>
-            <li><a href="/#how" className="hover:text-ink">How it works</a></li>
-            <li><Link href="/monitor" className="hover:text-ink">Monitor</Link></li>
-          </ul>
-        </div>
-        <div className="text-[14px]">
-          <p className="font-semibold">Sources</p>
-          <ul className="mt-3 space-y-2 text-ink-2">
-            <li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noreferrer" className="hover:text-ink">CISA KEV</a></li>
-            <li><a href="https://osv.dev" target="_blank" rel="noreferrer" className="hover:text-ink">OSV.dev</a></li>
-            <li><a href="/#feed" className="hover:text-ink">This week on the watch</a></li>
-          </ul>
-        </div>
-      </div>
-      <div className="overflow-hidden px-4 sm:px-6" aria-hidden>
-        <p className="display mx-auto max-w-6xl translate-y-[18%] text-center text-[19vw] leading-none text-ink/[0.06] select-none lg:text-[13rem]">driftwatch</p>
-      </div>
+    <footer className="site-footer shell">
+      <div><Logo /><p>Know what breaks. Before it breaks.</p></div>
+      <nav aria-label="Footer navigation"><Link href="/monitor">Monitor</Link><a href="/#faq">Questions</a><a href="/api/docs" target="_blank" rel="noreferrer">API docs</a><a href="https://www.olostep.com" target="_blank" rel="noreferrer">Powered by Olostep</a></nav>
+      <p className="footer-note">Built for the code you ship.</p>
     </footer>
   );
 }

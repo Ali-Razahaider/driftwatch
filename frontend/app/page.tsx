@@ -1,274 +1,76 @@
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
-import { Alerts } from "@/components/landing/Alerts";
-import { Catches } from "@/components/landing/Catches";
-import { Feed, LivePill } from "@/components/landing/Feed";
-import { Radar } from "@/components/landing/Radar";
-import { ReachPath } from "@/components/landing/ReachPath";
-import { RequestInspector } from "@/components/landing/RequestInspector";
-import { ScrollWords } from "@/components/landing/ScrollWords";
-import { Steps } from "@/components/landing/Steps";
-import { useInView } from "@/components/landing/useInView";
-import { Watch } from "@/components/landing/Watch";
+import { useState } from "react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Check, Code2, FileCode2, GitBranch, ShieldCheck, Radio, Plus, Minus } from "lucide-react";
+import Link from "next/link";
 import { RepoInput } from "@/components/RepoInput";
-import { cx } from "@/components/ui";
-import { BRAND } from "@/lib/brand";
-import { FAQ, ISSUES, MOMENTS, STATS } from "@/lib/content";
+import { Feed } from "@/components/landing/Feed";
+import { AGENTS, FAQ, ISSUES, MOMENTS, STATS } from "@/lib/content";
+
+const CHAPTERS = [
+  { title: "A quiet change", description: "Your code hasn't changed. The model behind it has.", label: "An ordinary API call" },
+  { title: "An exact finding", description: "Driftwatch connects the vendor's notice to the line that matters.", label: "A breaking change, caught" },
+  { title: "A way forward", description: "Understand the impact. Review the patch. Keep shipping.", label: "A small change. A working request." },
+];
 
 export default function Landing() {
+  const [chapter, setChapter] = useState(1);
   return (
-    <>
-      {/* ------------------------------------------------------------ hero: the night watch */}
-      <section id="start" className="relative scroll-mt-24 overflow-hidden bg-stage text-white">
-        <div className="grain-dark pointer-events-none absolute inset-0" />
-        <div className="pointer-events-none absolute top-1/2 right-[-10%] h-[900px] w-[900px] -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(110,139,255,.18),transparent_60%)]" />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-6 px-4 pt-12 pb-16 sm:px-6 lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:pt-6 lg:pb-10">
-          <div className="min-w-0">
-            <LivePill />
-            <h1 className="display rise mt-7 text-[3rem] text-balance sm:text-[4.9rem]" style={{ animationDelay: "80ms" }}>
-              The ground moves under your code every day.
-            </h1>
-            <p className="rise mt-6 max-w-xl text-[18px] leading-relaxed text-[#c9d2e0]" style={{ animationDelay: "180ms" }}>
-              Models get retired. Parameters stop working. Libraries land on the list attackers use. {BRAND.name} is a team of agents that watches what your repos
-              depend on and tells you what will cause an outage or a breach, at the exact line, before it happens.
-            </p>
-            <div className="rise mt-9 max-w-xl" style={{ animationDelay: "260ms" }}>
-              <RepoInput dark />
+    <div className="story-site">
+      <section className="story-hero shell" id="start">
+        <div className="hero-intro">
+          <a className="release-link" href="#how"><span className="release-icon"><Radio size={13} /></span> A continuous watch for your code <ArrowRight size={14} /></a>
+          <h1>Your code stands still.<br /><span>The world doesn’t.</span></h1>
+          <p>Catch breaking changes and exploitable dependencies.<br className="desktop-break" /> Before they become your next incident.</p>
+          <div className="hero-actions"><a className="action-primary" href="#scan">Scan your repository <ArrowRight size={16} /></a><a className="action-text" href="#how">See how it works <ArrowDown size={15} /></a></div>
+          <p className="hero-footnote">Public GitHub repos. Read-only. Your first report is on us.</p>
+        </div>
+        <div className="story-console">
+          <div className="console-topline"><span><Code2 size={16} /> From change to clarity</span><span>Interactive walkthrough</span></div>
+          <div className="console-body">
+            <div className="chapter-list" aria-label="Explore the walkthrough">
+              {CHAPTERS.map((item, i) => <button key={item.title} onClick={() => setChapter(i)} aria-pressed={chapter === i} className={chapter === i ? 'chapter active' : 'chapter'}><span className="chapter-number">0{i + 1}</span><span><strong>{item.title}</strong><small>{item.description}</small></span>{chapter === i && <ArrowRight size={16} />}</button>)}
+              <div className="console-caption"><ShieldCheck size={14} /> Your code is read, never run.</div>
+            </div>
+            <div className="code-scene" aria-live="polite">
+              <div className="code-file"><span><FileCode2 size={14} /> app/llm.py</span><span>Illustrative example</span></div>
+              <pre aria-label="Example API request"><code><span className="code-line"><i>1</i><span>response = client.chat.completions.create(</span></span><span className="code-line"><i>2</i><span>    model=<b>"gpt-5"</b>,</span></span><span className={`code-line ${chapter === 1 ? 'code-flagged' : chapter === 2 ? 'code-fixed' : ''}`}><i>3</i><span>    {chapter === 2 ? 'max_completion_tokens' : 'max_tokens'}=<em>800</em>,</span>{chapter === 1 && <span className="line-marker">!</span>}</span><span className="code-line"><i>4</i><span>    messages=messages,</span></span><span className="code-line"><i>5</i><span>)</span></span></code></pre>
+              <div className={`code-insight insight-${chapter}`}><span className="insight-icon">{chapter === 2 ? <Check size={18} /> : chapter === 1 ? <span>!</span> : <GitBranch size={18} />}</span><div><strong>{CHAPTERS[chapter].label}</strong><p>{chapter === 0 ? 'A familiar parameter. A different model. A change that is easy to miss in review.' : chapter === 1 ? 'This model rejects max_tokens. Every request on this path returns a 400.' : 'Replace max_tokens with max_completion_tokens, then verify the response in your tests.'}</p></div></div>
+              <div className="code-bottom"><span>{chapter === 2 ? 'Suggested patch' : chapter === 1 ? 'Parameter compatibility' : 'One commit. Full context.'}</span><span>{chapter === 2 ? '+1 / −1 line' : 'Python'}</span></div>
             </div>
           </div>
-          <div className="rise relative mx-auto w-full max-w-[600px]" style={{ animationDelay: "320ms" }}>
-            <Radar />
-          </div>
         </div>
+        <div className="source-strip"><span>Watching the tools you build with</span><div><span>OpenAI</span><span>Anthropic</span><span>Google</span><span>AWS</span><span>GitHub</span></div></div>
       </section>
 
-      {/* ------------------------------------------------------------ stakes */}
-      <section className="mx-auto mt-20 max-w-6xl px-4 sm:px-6">
-        <div className="grid gap-px overflow-hidden rounded-[20px] bg-line ring-1 ring-line sm:grid-cols-2 lg:grid-cols-4">
-          {STATS.map((s) => (
-            <div key={s.n} className="flex flex-col bg-panel p-6">
-              <p className="display text-[2.6rem]">{s.n}</p>
-              <p className="mt-3 flex-1 text-[14.5px] leading-relaxed text-ink-2">{s.label}</p>
-              <a href={s.src.url} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 text-[12.5px] text-ink-3 hover:text-ink">
-                {s.src.label} <ArrowUpRight className="h-3 w-3" />
-              </a>
-            </div>
-          ))}
-        </div>
+      <section className="story-section shell problem-section" id="problem">
+        <div className="section-index"><span>01</span> The world moves</div>
+        <div className="section-heading"><h2>Nothing changed.<br /><span>Until everything did.</span></h2><p>A model retires. A parameter stops working. A library becomes exploitable. The quiet changes are the ones that hurt.</p></div>
+        <div className="risk-rows">{MOMENTS.map((moment, i) => <details className="risk-row" key={moment.line}><summary><span className="risk-symbol">{i === 0 ? '404' : i === 1 ? '400' : 'CVE'}</span><span><small>{moment.when}</small><strong>{moment.line}</strong></span><Plus size={19} className="details-plus" /></summary><div className="risk-expansion"><p>{moment.fact}</p><p>{moment.cost}</p><a href={moment.src.url} target="_blank" rel="noreferrer">{moment.src.label}<ArrowUpRight size={14} /></a></div></details>)}</div>
       </section>
 
-      {/* ------------------------------------------------------------ the turn into the problem */}
-      <section className="mx-auto mt-32 max-w-5xl px-4 sm:px-6">
-        <ScrollWords
-          text="Every week a vendor retires a model, a parameter stops working, and a library you shipped lands on the list attackers use. Your users notice before your team does."
-          accents={{ retires: "var(--color-orange)", stops: "var(--color-orange)", attackers: "var(--color-red)", notice: "var(--color-ink)" }}
-        />
-      </section>
-
-      {/* ------------------------------------------------------------ problem */}
-      <Section id="problem" kicker="The problem" title="Nobody on the team is watching all of it." sub="Teams are big, vendors ship weekly, and exploits now land the day a bug is published. The quiet changes are the ones that hurt.">
-        <Moments />
-      </Section>
-
-      {/* ------------------------------------------------------------ the watch */}
-      <section id="watch" className="mt-32 scroll-mt-20 bg-stage py-24 text-white sm:py-28">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <p className="text-[14px] font-medium text-sweep">{BRAND.stack}</p>
-          <h2 className="display mt-4 max-w-3xl text-[2.6rem] text-balance sm:text-[4rem]">Now picture a watch that never sleeps.</h2>
-          <p className="mt-5 max-w-2xl text-[17px] leading-relaxed text-[#c9d2e0]">
-            Six agents, each with one job. Herald reads the vendors, Scout maps your code, Warden and Tracer find what breaks and what&apos;s exploitable, Marshal
-            decides what matters and tells you, Mender fixes it.
-          </p>
-          <div className="mt-14">
-            <Watch />
-          </div>
+      <section className="watch-section" id="how"><div className="shell">
+        <div className="section-index"><span>02</span> Get ahead of it</div>
+        <div className="section-heading"><h2>A little foresight.<br /><span>A lot less firefighting.</span></h2><p>From the vendor’s words to your exact line of code. One clear path from risk to resolution.</p></div>
+        <div className="workflow-grid">
+          <article><div className="workflow-visual"><div className="file-stack"><span><FileCode2 size={16} /> app/llm.py <Check size={14} /></span><span><FileCode2 size={16} /> package-lock.json <Check size={14} /></span><span><FileCode2 size={16} /> .github/workflows/ci.yml <Check size={14} /></span></div></div><span className="step-number">01 / Understand</span><h3>Start with your repo.</h3><p>We map models, API calls, runtimes and dependencies at a single commit. Nothing is installed or run.</p></article>
+          <article><div className="workflow-visual"><div className="evidence-preview"><span className="evidence-tag">Vendor evidence</span><p>“Once the model is retired, requests to it fail…”</p><a href={MOMENTS[0].src.url} target="_blank" rel="noreferrer">Anthropic deprecations <ArrowUpRight size={13} /></a></div></div><span className="step-number">02 / Connect</span><h3>Find what matters.</h3><p>Verified vendor notices meet your actual usage. Breaking changes and exploited vulnerabilities rise to the top.</p></article>
+          <article><div className="workflow-visual"><div className="patch-preview"><div><Minus size={13} /><code>max_tokens=800</code></div><div><Plus size={13} /><code>max_completion_tokens=800</code></div><span><Check size={14} /> A patch for your commit</span></div></div><span className="step-number">03 / Resolve</span><h3>Leave with a next step.</h3><p>Get the exact line, the source and a suggested fix. Ask Mender to explain the impact before you change anything.</p></article>
         </div>
-      </section>
+        <details className="agent-directory" id="watch"><summary>Meet the six agents behind the watch <Plus size={18} className="details-plus" /></summary><div>{AGENTS.map(agent => <article key={agent.name}><h3>{agent.name}<span>{agent.role}</span></h3><p>{agent.does}</p></article>)}</div></details>
+      </div></section>
 
-      {/* ------------------------------------------------------------ how */}
-      <Section id="how" kicker="How it works" title="Repo in. Risk out. Watching in between.">
-        <Steps />
-      </Section>
+      <section className="story-section shell monitoring-section" id="monitoring"><div>
+        <div className="section-index"><span>03</span> Stay one step ahead</div><h2>Fix it once.<br /><span>Keep watch, always.</span></h2><p>A scan is a moment in time. Monitoring keeps the picture current. Re-checked daily and within the hour of a new exploit or retirement.</p><Link href="/monitor" className="action-text">Open your watch <ArrowRight size={16} /></Link>
+      </div><div className="notification-story"><div className="notification-heading"><Radio size={16} /><span>The watch continues</span></div><div className="notification-step"><span className="timeline-icon"><FileCode2 size={16} /></span><div><strong>A vendor publishes a change</strong><p>Herald reads the source and verifies the evidence.</p></div></div><div className="notification-step"><span className="timeline-icon"><Code2 size={16} /></span><div><strong>Your repository is checked again</strong><p>Marshal compares findings with the previous scan.</p></div></div><div className="notification-step"><span className="timeline-icon last"><Check size={16} /></span><div><strong>Only the new findings reach you</strong><p>The context, the code and the next step.</p></div></div><div className="delivery-channels"><span>In-app</span><span>Slack</span><span>Google Chat</span><span>Webhook</span></div></div></section>
 
-      {/* ------------------------------------------------------------ two kinds of risk */}
-      <Section kicker="What it catches" title="Two kinds of risk, one list." sub="Ranked together, because an outage and a breach both land on the same team.">
-        <Catches />
-        <div className="mt-16 grid gap-4 lg:grid-cols-2">
-          <div className="flex min-w-0 flex-col rounded-[20px] bg-panel p-6 ring-1 ring-line sm:p-7">
-            <p className="flex items-center gap-2 text-[14px] font-semibold text-orange">
-              <span className="h-2 w-2 rounded-full bg-signal" /> What will break
-            </p>
-            <p className="mt-3 text-[17px] leading-relaxed text-ink-2">
-              Models retired or silently rerouted. Parameters a newer model rejects or ignores. Runtimes and CI actions past end of life. Each with the vendor&apos;s
-              own words.
-            </p>
-            <div className="mt-6">
-              <RequestInspector stacked />
-            </div>
-          </div>
-          <div className="flex min-w-0 flex-col rounded-[20px] bg-panel p-6 ring-1 ring-line sm:p-7">
-            <p className="flex items-center gap-2 text-[14px] font-semibold text-red">
-              <span className="h-2 w-2 rounded-full bg-breach" /> What can be exploited
-            </p>
-            <p className="mt-3 text-[17px] leading-relaxed text-ink-2">
-              Vulnerabilities attackers are using right now, and the ones your code actually reaches. The rest goes to the bottom of the list, where it belongs.
-            </p>
-            <div className="mt-6">
-              <ReachPath />
-            </div>
-            <p className="mt-4 text-[12.5px] text-ink-3">From a real scan of mem0ai/mem0.</p>
-          </div>
-        </div>
-      </Section>
+      <section className="proof-section shell" id="proof"><div className="proof-heading"><h2>Evidence over noise.</h2><p>Measured on real repositories.</p></div><div className="proof-grid"><div><strong>16<span>/21</span></strong><p>Repos with known parameter bugs caught in our evaluation.</p></div><div><strong>20<span>/20</span></strong><p>Parameter rules verified against the vendor’s own words.</p></div><div><strong>87<span>%</span></strong><p>Vulnerable packages ranked lower when no direct import was found.</p></div></div><details className="evidence-details"><summary>Explore the context and real-world examples <Plus size={16} className="details-plus" /></summary><div className="supporting-evidence">{STATS.map(s => <p key={s.n}><strong>{s.n}</strong> {s.label} <a href={s.src.url} target="_blank" rel="noreferrer">{s.src.label} <ArrowUpRight size={12} /></a></p>)}{ISSUES.map(([repo,title,url]) => <a key={url} href={url} target="_blank" rel="noreferrer"><span>{repo}</span>{title}<ArrowUpRight size={14} /></a>)}<p className="evidence-note">In the healthy-repository evaluation, Driftwatch raised one production finding across eight popular LLM repos; the finding was real.</p><p className="evidence-note">Reachability is based on static import and call-site matching. No direct usage found does not mean a dependency is safe.</p></div></details></section>
 
-      {/* ------------------------------------------------------------ alerts */}
-      <Section kicker="Monitoring" title="Alerts where your team already works.">
-        <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-          <div className="space-y-5 text-[16.5px] leading-relaxed text-ink-2">
-            <p>
-              Monitor a repo and Marshal takes the night watch. It re-checks every day, and within the hour when CISA adds a vulnerability or a vendor announces a
-              retirement.
-            </p>
-            <p>
-              You hear only about what&apos;s <b className="font-semibold text-ink">new</b> to that repo, with the line, the evidence and the fix. No digest of
-              four hundred CVEs.
-            </p>
-            <ul className="space-y-2 text-[15px]">
-              {["Slack and Google Chat", "Signed webhooks (HMAC-SHA256) for your own tooling", "README badge with the repo's grade"].map((x) => (
-                <li key={x} className="flex gap-2">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-sweep" /> {x}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <Alerts />
-        </div>
-      </Section>
+      <section className="story-section shell" id="feed"><div className="section-heading compact"><h2>The world, as it changes.</h2><p>Vendor retirements and newly exploited vulnerabilities. From the sources that matter.</p></div><Feed /></section>
 
-      {/* ------------------------------------------------------------ proof */}
-      <Section kicker="Proof" title="Measured on real repos, not promised." sub="We tested the engine on repos that actually had these bugs, and on healthy ones that didn't.">
-        <div className="grid gap-px overflow-hidden rounded-[20px] bg-line ring-1 ring-line sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            ["16 of 21", "repos with an open issue about a rejected parameter: Driftwatch found the bug"],
-            ["1", "production finding across 8 healthy, popular LLM repos (and it was real)"],
-            ["87%", "of vulnerable packages moved to the bottom because the code never imports them"],
-            ["20 / 20", "parameter rules quote-verified against the vendor's own page"],
-          ].map(([n, l]) => (
-            <div key={n} className="bg-panel p-6">
-              <p className="display text-[2.3rem]">{n}</p>
-              <p className="mt-2 text-[14.5px] leading-relaxed text-ink-2">{l}</p>
-            </div>
-          ))}
-        </div>
-        <p className="mt-12 text-[15px] font-semibold">It&apos;s already happening in repos you know</p>
-        <ul className="mt-4 divide-y divide-line overflow-hidden rounded-[20px] bg-panel ring-1 ring-line">
-          {ISSUES.slice(0, 3).map(([repo, title, url]) => (
-            <li key={url}>
-              <a href={url} target="_blank" rel="noreferrer" className="group grid gap-1 px-5 py-4 transition-colors hover:bg-bg sm:grid-cols-[15rem_minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-6">
-                <span className="font-mono text-[13px] font-medium">{repo}</span>
-                <span className="text-[15px] text-ink-2">{title}</span>
-                <ArrowUpRight className="hidden h-4 w-4 text-ink-3 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink sm:block" />
-              </a>
-            </li>
-          ))}
-        </ul>
-      </Section>
+      <section className="faq-section shell" id="faq"><div><h2>A few good questions.</h2><p>The details, before you dive in.</p></div><div>{FAQ.map(([q,a]) => <details key={q}><summary>{q}<Plus size={17} className="details-plus" /></summary><p>{a}</p></details>)}</div></section>
 
-      {/* ------------------------------------------------------------ feed */}
-      <Section id="feed" kicker="Live" title="This week on the watch." sub="What changed in the world your code runs on. Updated hourly.">
-        <Feed />
-      </Section>
-
-      {/* ------------------------------------------------------------ FAQ */}
-      <Section id="faq" kicker="Questions" title="The short answers.">
-        <div className="divide-y divide-line border-y border-line">
-          {FAQ.slice(0, 3).map(([q, a]) => (
-            <details key={q} className="group py-5">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[17px] font-medium">
-                {q}
-                <span className="text-xl leading-none text-ink-3 transition-transform duration-300 group-open:rotate-45">+</span>
-              </summary>
-              <p className="mt-3 max-w-3xl leading-relaxed text-ink-2">{a}</p>
-            </details>
-          ))}
-        </div>
-      </Section>
-
-      {/* ------------------------------------------------------------ CTA */}
-      <section className="mx-auto mt-32 max-w-6xl px-3 sm:px-6">
-        <div className="relative overflow-hidden rounded-[24px] bg-stage px-6 py-16 text-white sm:px-14 sm:py-20">
-          <div className="grain-dark absolute inset-0" />
-          <div className="relative grid gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-            <div className="min-w-0">
-              <h2 className="display max-w-xl text-[2.6rem] text-balance sm:text-[3.8rem]">Your first risk report, on us.</h2>
-              <p className="mt-5 max-w-md text-[17px] text-[#c9d2e0]">Most teams are surprised by what&apos;s in theirs. Paste a repo and see in about a minute.</p>
-              <div className="mt-9 max-w-xl">
-                <RepoInput dark showExamples={false} />
-              </div>
-            </div>
-            <ol className="space-y-6 self-end">
-              {[
-                ["Minute 1", "A ranked list of what will break and what can be exploited, each with evidence."],
-                ["Day 1", "Monitoring on. Mender patches the top three."],
-                ["Every day after", "Marshal re-checks within the hour of new exploits and retirements. You hear only what's new."],
-              ].map(([t, d], i) => (
-                <li key={t} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-4">
-                  <span className={cx("mt-1.5 h-3 w-3 rounded-full ring-4", i === 0 ? "bg-signal ring-signal/20" : "bg-sweep ring-sweep/20")} />
-                  <span>
-                    <span className="block font-semibold">{t}</span>
-                    <span className="mt-1 block text-[15px] leading-relaxed text-[#c9d2e0]">{d}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </div>
-      </section>
-    </>
-  );
-}
-
-function Section({ id, kicker, title, sub, children }: { id?: string; kicker: string; title: string; sub?: string; children: React.ReactNode }) {
-  return (
-    <section id={id} className="mx-auto mt-32 max-w-6xl scroll-mt-24 px-4 sm:px-6">
-      <p className="flex items-center gap-2 text-[14px] font-medium text-ink-2">
-        <span className="h-px w-8 bg-ink-3" /> {kicker}
-      </p>
-      <h2 className="display mt-4 max-w-3xl text-[2.5rem] text-balance sm:text-[3.6rem]">{title}</h2>
-      {sub && <p className="mt-4 max-w-2xl text-[17px] leading-relaxed text-ink-2">{sub}</p>}
-      <div className="mt-12">{children}</div>
-    </section>
-  );
-}
-
-function Moments() {
-  const { ref, seen } = useInView<HTMLDivElement>(0.15);
-  return (
-    <div ref={ref} className="divide-y divide-line border-y border-line">
-      {MOMENTS.map((m, i) => (
-        <article
-          key={m.line}
-          className={cx("grid gap-4 py-8 transition-all duration-700 md:grid-cols-[13rem_minmax(0,1fr)_minmax(0,1fr)] md:gap-10", seen ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0")}
-          style={{ transitionDelay: `${i * 140}ms`, transitionTimingFunction: "var(--ease-out)" }}
-        >
-          <p className="flex items-center gap-2 text-[13.5px] text-ink-3">
-            <span className={cx("h-2 w-2 shrink-0 rounded-full", m.kind === "break" ? "bg-signal" : "bg-breach")} />
-            <span>
-              <span className={cx("block font-semibold", m.kind === "break" ? "text-orange" : "text-red")}>{m.kind === "break" ? "Breaks" : "Exploited"}</span>
-              {m.when}
-            </span>
-          </p>
-          <p className="wide text-[23px] leading-snug font-semibold tracking-tight">{m.line}</p>
-          <div className="text-[15px] leading-relaxed text-ink-2">
-            <p>{m.fact}</p>
-            <p className="mt-2 font-medium text-ink">{m.cost}</p>
-            <a href={m.src.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[12.5px] text-ink-3 hover:text-ink">
-              {m.src.label} <ArrowUpRight className="h-3 w-3" />
-            </a>
-          </div>
-        </article>
-      ))}
+      <section className="closing-section shell" id="scan"><div className="closing-mark"><ShieldCheck size={25} /></div><h2>Know what’s coming.<br /><span>Keep building.</span></h2><p>Your next incident might already have a changelog.</p><div className="closing-input"><RepoInput showExamples /></div><span className="closing-note">No installation. No code execution. Just clarity.</span></section>
     </div>
   );
 }

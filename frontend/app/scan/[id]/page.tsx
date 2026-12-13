@@ -45,7 +45,7 @@ export default function ScanPage() {
       </div>
     );
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-10 pb-8 sm:px-6 sm:pt-14">
+    <div className="shell application-surface report-surface">
       {live && <LiveScan repo={scan.repo.full_name} events={events} queued={scan.status === "queued"} ahead={scan.queue_ahead} />}
       {scan.status === "failed" && <Failed scan={scan} />}
       {scan.status === "done" && <Report scan={scan} />}

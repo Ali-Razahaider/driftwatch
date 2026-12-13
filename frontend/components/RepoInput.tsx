@@ -44,7 +44,7 @@ export function RepoInput({ autoFocus = false, showExamples = true, dark = false
   }
 
   return (
-    <div>
+    <div className="repo-entry">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -76,7 +76,7 @@ export function RepoInput({ autoFocus = false, showExamples = true, dark = false
             autoFocus={autoFocus}
             autoComplete="off"
             spellCheck={false}
-            placeholder="owner/repo or a GitHub link"
+            placeholder="owner/repository"
             className={cx(
               "min-w-0 flex-1 bg-transparent py-3 pl-3 font-mono text-[16px] outline-none focus-visible:outline-none sm:pl-0",
               dark ? "text-white placeholder:text-[#94a3bb]" : "text-ink placeholder:text-ink-3",
@@ -86,7 +86,7 @@ export function RepoInput({ autoFocus = false, showExamples = true, dark = false
             type="submit"
             disabled={busy}
             className={cx(
-              "inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-3 text-[15px] font-semibold transition-all disabled:opacity-70 sm:px-5",
+              "inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-3 text-[15px] font-semibold transition-colors disabled:opacity-70 sm:px-5",
               repo ? "bg-fuse text-white shadow-[0_8px_20px_-8px_rgba(47,85,240,.8)]" : dark ? "bg-[#22304a] text-[#c9d2e0]" : "bg-ink text-white",
             )}
           >
@@ -114,7 +114,7 @@ export function RepoInput({ autoFocus = false, showExamples = true, dark = false
       </form>
       {error && <p id={`${inputId}-error`} role="alert" className="mt-2 px-1 text-sm text-red">{error}</p>}
       {showExamples && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px]">
+        <div className="repo-examples mt-4 flex flex-wrap items-center gap-2 text-[13px]">
           <span className={dark ? "text-[#8d99ad]" : "text-ink-3"}>Or try</span>
           {EXAMPLES.map((ex) => (
             <button
@@ -126,7 +126,7 @@ export function RepoInput({ autoFocus = false, showExamples = true, dark = false
                 go(ex);
               }}
               className={cx(
-                "inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-1 font-mono text-[12.5px] transition-all hover:-translate-y-px",
+                "inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-1 font-mono text-[12.5px] transition-colors hover:-translate-y-px",
                 dark ? "bg-[#152036] text-[#c9d2e0] ring-1 ring-[#2a3850] hover:ring-[#6e8bff]" : "bg-panel text-ink-2 ring-1 ring-line hover:text-ink hover:ring-ink-3",
               )}
             >

@@ -39,11 +39,13 @@ export function Feed() {
   return (
     <div className="grid gap-px overflow-hidden rounded-[20px] bg-line ring-1 ring-line md:grid-cols-2">
       <Column title="Newly exploited" sub="Added to CISA's Known Exploited Vulnerabilities catalog" dot="bg-breach">
+        {!exploited.length && <li className="py-6 text-sm text-ink-3">{data ? "No recent signals to display." : "Loading recent signals…"}</li>}
         {exploited.map((s) => (
           <Row key={s.id} href={s.url} id={s.id} title={label(s.vendor, (s as { product?: string }).product)} meta={shortDate(s.at)} />
         ))}
       </Column>
       <Column title="Retiring soon" sub="Scheduled shutdowns from vendor notices, quote-verified" dot="bg-signal">
+        {!upcoming.length && <li className="py-6 text-sm text-ink-3">{data ? "No upcoming retirements to display." : "Loading vendor notices…"}</li>}
         {upcoming.map((u) => (
           <Row
             key={u.id}
