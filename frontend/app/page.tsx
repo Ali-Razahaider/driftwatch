@@ -3,7 +3,8 @@
 import { ArrowUpRight } from "lucide-react";
 import { Alerts } from "@/components/landing/Alerts";
 import { Catches } from "@/components/landing/Catches";
-import { Feed, LiveBar } from "@/components/landing/Feed";
+import { Feed, LivePill } from "@/components/landing/Feed";
+import { Radar } from "@/components/landing/Radar";
 import { Horizon } from "@/components/landing/Horizon";
 import { ReachPath } from "@/components/landing/ReachPath";
 import { RequestInspector } from "@/components/landing/RequestInspector";
@@ -19,38 +20,32 @@ import { FAQ, ISSUES, MOMENTS, STATS } from "@/lib/content";
 export default function Landing() {
   return (
     <>
-      <LiveBar />
-
-      {/* ------------------------------------------------------------ hero */}
-      <section id="start" className="relative scroll-mt-24">
-        <div className="grain pointer-events-none absolute inset-x-0 top-0 h-[560px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />
-        <div className="relative mx-auto max-w-6xl px-4 pt-14 sm:px-6 sm:pt-20">
-          <p className="rise flex items-center gap-2 text-[14px] font-medium text-ink-2">
-            <span className="h-px w-8 bg-ink-3" /> Continuous monitoring for engineering and security teams
-          </p>
-          <h1 className="display rise mt-6 max-w-5xl text-[3.1rem] text-balance sm:text-[5.4rem]" style={{ animationDelay: "80ms" }}>
-            The ground moves under your code every day.
-          </h1>
-          <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
-            <p className="rise max-w-xl text-[18px] leading-relaxed text-ink-2" style={{ animationDelay: "180ms" }}>
-              Models get retired. Parameters stop working. A library you shipped last year lands on the list attackers use. {BRAND.name} is a team of agents
-              that watches everything your repos depend on and tells you which change will cause an outage or a breach, at the exact line, before it happens.
+      {/* ------------------------------------------------------------ hero: the night watch */}
+      <section id="start" className="relative scroll-mt-24 overflow-hidden bg-stage text-white">
+        <div className="grain-dark pointer-events-none absolute inset-0" />
+        <div className="pointer-events-none absolute top-1/2 right-[-10%] h-[900px] w-[900px] -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(110,139,255,.18),transparent_60%)]" />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-6 px-4 pt-12 pb-16 sm:px-6 lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:pt-6 lg:pb-10">
+          <div className="min-w-0">
+            <LivePill />
+            <h1 className="display rise mt-7 text-[3rem] text-balance sm:text-[4.9rem]" style={{ animationDelay: "80ms" }}>
+              The ground moves under your code every day.
+            </h1>
+            <p className="rise mt-6 max-w-xl text-[18px] leading-relaxed text-[#c9d2e0]" style={{ animationDelay: "180ms" }}>
+              Models get retired. Parameters stop working. Libraries land on the list attackers use. {BRAND.name} is a team of agents that watches what your repos
+              depend on and tells you what will cause an outage or a breach, at the exact line, before it happens.
             </p>
-            <div className="rise" style={{ animationDelay: "260ms" }}>
-              <RepoInput />
+            <div className="rise mt-9 max-w-xl" style={{ animationDelay: "260ms" }}>
+              <RepoInput dark />
             </div>
           </div>
-        </div>
-        <div className="rise relative mx-auto mt-14 max-w-6xl px-3 sm:px-6" style={{ animationDelay: "380ms" }}>
-          <Horizon />
-          <p className="mt-3 px-1 text-[13px] text-ink-3">
-            Live from {BRAND.name}&apos;s own feeds: CISA&apos;s Known Exploited Vulnerabilities catalog and quote-verified vendor shutdown notices.
-          </p>
+          <div className="rise relative mx-auto w-full max-w-[600px]" style={{ animationDelay: "320ms" }}>
+            <Radar />
+          </div>
         </div>
       </section>
 
       {/* ------------------------------------------------------------ stakes */}
-      <section className="mx-auto mt-24 max-w-6xl px-4 sm:px-6">
+      <section className="mx-auto mt-20 max-w-6xl px-4 sm:px-6">
         <div className="grid gap-px overflow-hidden rounded-[20px] bg-line ring-1 ring-line sm:grid-cols-2 lg:grid-cols-4">
           {STATS.map((s) => (
             <div key={s.n} className="flex flex-col bg-panel p-6">
@@ -200,7 +195,10 @@ export default function Landing() {
 
       {/* ------------------------------------------------------------ feed */}
       <Section id="feed" kicker="Live" title="This week on the watch." sub="What changed in the world your code runs on. Updated hourly.">
-        <Feed />
+        <Horizon />
+        <div className="mt-4">
+          <Feed />
+        </div>
       </Section>
 
       {/* ------------------------------------------------------------ FAQ */}

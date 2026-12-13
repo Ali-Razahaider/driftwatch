@@ -27,6 +27,33 @@ export function LiveBar() {
   );
 }
 
+/** Hero pill: the newest real signal, as a link. */
+export function LivePill() {
+  const data = useSignals();
+  const s = data?.signals.find((x) => x.type === "exploited");
+  return (
+    <a
+      href={s?.url ?? "#feed"}
+      target={s ? "_blank" : undefined}
+      rel="noreferrer"
+      className="rise inline-flex max-w-full items-center gap-2 rounded-full bg-white/5 py-1.5 pr-4 pl-2 text-[13px] text-[#c9d2e0] ring-1 ring-white/10 transition-colors hover:bg-white/10"
+    >
+      <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-breach/15 px-2 py-0.5 font-semibold text-[#ff8b8e]">
+        <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-breach" /> Live
+      </span>
+      <span className="truncate">
+        {s ? (
+          <>
+            CISA added <span className="font-mono text-white">{s.id}</span> ({(s as { product?: string }).product || s.vendor}) on {shortDate(s.at)}
+          </>
+        ) : (
+          "Watching CISA KEV and vendor notices"
+        )}
+      </span>
+    </a>
+  );
+}
+
 /** "This week on the watch": both feeds side by side. */
 export function Feed() {
   const data = useSignals();

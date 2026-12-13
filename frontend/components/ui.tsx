@@ -128,10 +128,10 @@ export function SiteHeader() {
   const path = usePathname();
   const landing = path === "/";
   return (
-    <header className="sticky top-0 z-30 border-b border-line/70 bg-bg/80 backdrop-blur-md">
+    <header className={cx("sticky top-0 z-30 border-b backdrop-blur-md", landing ? "border-white/10 bg-stage/85 text-white" : "border-line/70 bg-bg/80")}>
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
         <Link href="/" aria-label={`${BRAND.name} home`}>
-          <Logo />
+          <Logo dark={landing} />
         </Link>
         <nav className="flex items-center gap-1 text-[14px]">
           {(landing
@@ -143,17 +143,17 @@ export function SiteHeader() {
               ]
             : []
           ).map(([h, l]) => (
-            <a key={h} href={h} className="hidden rounded-md px-3 py-1.5 font-medium text-ink-2 hover:text-ink md:inline">
+            <a key={h} href={h} className={cx("hidden rounded-md px-3 py-1.5 font-medium md:inline", landing ? "text-[#c9d2e0] hover:text-white" : "text-ink-2 hover:text-ink")}>
               {l}
             </a>
           ))}
-          <Link href="/monitor" className={cx("rounded-md px-3 py-1.5 font-medium hover:text-ink", path === "/monitor" ? "text-ink" : "text-ink-2")}>
+          <Link href="/monitor" className={cx("rounded-md px-3 py-1.5 font-medium", landing ? "text-[#c9d2e0] hover:text-white" : path === "/monitor" ? "text-ink" : "text-ink-2 hover:text-ink")}>
             Monitor
           </Link>
           <a
             href={landing ? "#start" : "/#start"}
             onClick={() => landing && setTimeout(() => document.getElementById("repo")?.focus(), 450)}
-            className="ml-1 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 font-semibold text-white hover:bg-[#1d2738]"
+            className={cx("ml-1 inline-flex items-center gap-2 rounded-full px-4 py-2 font-semibold", landing ? "bg-white text-ink hover:bg-[#e6e8e2]" : "bg-ink text-white hover:bg-[#1d2738]")}
           >
             <span className="h-1.5 w-1.5 rounded-full bg-signal" /> Scan a repo
           </a>
