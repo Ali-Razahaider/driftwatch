@@ -5,7 +5,6 @@ import { Alerts } from "@/components/landing/Alerts";
 import { Catches } from "@/components/landing/Catches";
 import { Feed, LivePill } from "@/components/landing/Feed";
 import { Radar } from "@/components/landing/Radar";
-import { Horizon } from "@/components/landing/Horizon";
 import { ReachPath } from "@/components/landing/ReachPath";
 import { RequestInspector } from "@/components/landing/RequestInspector";
 import { ScrollWords } from "@/components/landing/ScrollWords";
@@ -147,23 +146,6 @@ export default function Landing() {
         </div>
       </Section>
 
-      {/* ------------------------------------------------------------ for whom */}
-      <Section kicker="Who it's for" title="Built for the people who get paged.">
-        <div className="grid gap-10 md:grid-cols-3">
-          {[
-            ["Engineering", "Know which call breaks before the vendor's date. The line, the replacement that's still live, and the patch.", "No 404s on a Friday."],
-            ["Security", "See the vulnerabilities attackers are using, ranked by whether your code reaches them, with CISA KEV and EPSS on every one.", "In 10 popular repos, 87% of vulnerable packages were never imported by the code."],
-            ["Engineering leadership", "One grade per repo, a feed of what changed this week, and vendor evidence behind every finding.", "Risk you can show, not a feeling."],
-          ].map(([who, what, line]) => (
-            <div key={who} className="border-t-2 border-ink pt-5">
-              <p className="wide text-[20px] font-semibold">{who}</p>
-              <p className="mt-3 text-[15.5px] leading-relaxed text-ink-2">{what}</p>
-              <p className="mt-4 text-[14px] font-medium text-ink">{line}</p>
-            </div>
-          ))}
-        </div>
-      </Section>
-
       {/* ------------------------------------------------------------ proof */}
       <Section kicker="Proof" title="Measured on real repos, not promised." sub="We tested the engine on repos that actually had these bugs, and on healthy ones that didn't.">
         <div className="grid gap-px overflow-hidden rounded-[20px] bg-line ring-1 ring-line sm:grid-cols-2 lg:grid-cols-4">
@@ -181,7 +163,7 @@ export default function Landing() {
         </div>
         <p className="mt-12 text-[15px] font-semibold">It&apos;s already happening in repos you know</p>
         <ul className="mt-4 divide-y divide-line overflow-hidden rounded-[20px] bg-panel ring-1 ring-line">
-          {ISSUES.map(([repo, title, url]) => (
+          {ISSUES.slice(0, 3).map(([repo, title, url]) => (
             <li key={url}>
               <a href={url} target="_blank" rel="noreferrer" className="group grid gap-1 px-5 py-4 transition-colors hover:bg-bg sm:grid-cols-[15rem_minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-6">
                 <span className="font-mono text-[13px] font-medium">{repo}</span>
@@ -195,16 +177,13 @@ export default function Landing() {
 
       {/* ------------------------------------------------------------ feed */}
       <Section id="feed" kicker="Live" title="This week on the watch." sub="What changed in the world your code runs on. Updated hourly.">
-        <Horizon />
-        <div className="mt-4">
-          <Feed />
-        </div>
+        <Feed />
       </Section>
 
       {/* ------------------------------------------------------------ FAQ */}
       <Section id="faq" kicker="Questions" title="The short answers.">
         <div className="divide-y divide-line border-y border-line">
-          {FAQ.map(([q, a]) => (
+          {FAQ.slice(0, 3).map(([q, a]) => (
             <details key={q} className="group py-5">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[17px] font-medium">
                 {q}

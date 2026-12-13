@@ -179,9 +179,6 @@ body {
   .draw { stroke-dashoffset: 0; transition: none; }
 }
 
-.horizon-sweep { animation: hz 9s linear infinite; }
-@keyframes hz { from { transform: translateX(0px); } to { transform: translateX(1300px); } }
-@media (prefers-reduced-motion: reduce) { .horizon-sweep { animation: none; opacity: 0; } }
 
 .scan-bar { animation: scanbar 3.2s cubic-bezier(.6,0,.4,1) infinite alternate; }
 @keyframes scanbar { from { transform: translateY(6px); } to { transform: translateY(104px); } }

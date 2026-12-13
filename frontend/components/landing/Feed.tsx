@@ -4,29 +4,6 @@ import { ArrowUpRight } from "lucide-react";
 import { cx } from "../ui";
 import { shortDate, useSignals, vendorName } from "./signals";
 
-/** Top-of-page bar: the newest real signal. */
-export function LiveBar() {
-  const data = useSignals();
-  const s = data?.signals.find((x) => x.type === "exploited");
-  return (
-    <div className="border-b border-stage-line bg-stage text-[13px] text-[#c9d2e0]">
-      <div className="mx-auto flex h-10 max-w-6xl items-center gap-3 overflow-hidden px-4 sm:px-6">
-        <span className="flex shrink-0 items-center gap-1.5 font-semibold text-white">
-          <span className="h-1.5 w-1.5 rounded-full bg-breach" /> Live
-        </span>
-        {s ? (
-          <a href={s.url} target="_blank" rel="noreferrer" className="min-w-0 truncate hover:text-white">
-            CISA added <span className="font-mono text-white">{s.id}</span> ({(s as { product?: string }).product || s.vendor}) to its exploited-in-the-wild list on {shortDate(s.at)}.{" "}
-            <span className="text-[#8d99ad]">Is it in your code?</span>
-          </a>
-        ) : (
-          <span className="text-[#8d99ad]">Watching CISA KEV and vendor notices…</span>
-        )}
-      </div>
-    </div>
-  );
-}
-
 /** Hero pill: the newest real signal, as a link. */
 export function LivePill() {
   const data = useSignals();

@@ -20,6 +20,7 @@ export function MonitorPanel({ repo, compact = false }: { repo: string; compact?
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ secret?: string | null } | null>(null);
   const [error, setError] = useState("");
+  const [open, setOpen] = useState(!compact);
   const c = CHANNELS.find((x) => x.id === channel)!;
 
   async function submit(e: React.FormEvent) {
@@ -55,6 +56,19 @@ export function MonitorPanel({ repo, compact = false }: { repo: string; compact?
           Open Monitor
         </Link>
       </div>
+    );
+
+  if (!open)
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="flex w-full items-center justify-between gap-3 rounded-2xl bg-stage px-4 py-3.5 text-left text-white transition-colors hover:bg-[#152036]"
+      >
+        <span className="flex items-center gap-2 font-semibold">
+          <BellRing className="h-4 w-4 text-signal" /> Keep watching this repo
+        </span>
+        <span className="text-[12.5px] text-[#8d99ad]">Set up</span>
+      </button>
     );
 
   return (

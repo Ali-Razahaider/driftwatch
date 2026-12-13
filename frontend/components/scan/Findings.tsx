@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { cleanQuote, daysUntil, fmtDate, type Finding } from "@/lib/api";
 import { Message, useAgentChat } from "../AgentChat";
 import { FixPanel } from "../FixPanel";
-import { CodeLines } from "../Report";
+import { CodeLines } from "./CodeLines";
 import { cx, StateChip } from "../ui";
 
 const DOT: Record<string, string> = {
