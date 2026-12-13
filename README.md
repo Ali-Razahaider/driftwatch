@@ -12,7 +12,7 @@ Turn on monitoring for a repo and Driftwatch re-checks it every day, and within 
 | | |
 |---|---|
 | App | http://localhost:8090 (landing · scan report · `/monitor`) |
-| Launch film | [`media/driftwatch-launch.mp4`](media/) (also in `demo-video/`), 104 s, 1080p, original score and voiceover |
+| Launch film | Shared separately (104 s, 1080p, original score and voiceover); not part of the repo |
 | API docs | http://localhost:8090/api/docs |
 | Deeper docs | [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Experiments](docs/EXPERIMENTS.md) · [Positioning](docs/POSITIONING.md) |
 
@@ -268,7 +268,6 @@ curl -X POST "http://localhost:8090/api/internal/refresh?force=true" -H "X-Inter
 
 - **Flower (task monitor):** http://localhost:5556
 - **Tests (45):** `docker compose run --rm --no-deps -v $PWD/backend/tests:/app/tests api sh -c "pip install pytest && pytest -q tests"`
-- **Launch film:** `cd video && npm i && uv run --with numpy python scripts/music.py public/score.wav && npm run render`
 
 ## Project layout
 
@@ -281,7 +280,6 @@ backend/app/
   tasks/                scan pipeline · knowledge (Herald) · monitor (signals) · notify (alerts) · report
   routers/              scans (+SSE, badge) · dataset (+signals) · chat · developer (watches, v1) · system
 frontend/               Next.js 16: landing, live scan + report, monitor
-video/                  Remotion launch film, generated score and voiceover
 docs/                   architecture, design, experiments, positioning, strategy
 docker-compose.yml      the whole stack
 ```

@@ -26,14 +26,13 @@ frontend/next-env.d.ts
 *.tsbuildinfo
 npm-debug.log*
 
-# launch film: rendered output, recordings, generated audio and voice models (regenerate with video/)
+# demo / launch film: kept locally, never committed
 demo-video/
 media/
-video/out/
-video/public/clips/
-video/public/*.wav
-video/public/vo/*.wav
-video/tts/
+video/
+*.mp4
+*.webm
+*.wav
 *.onnx
 *.onnx.json
 
