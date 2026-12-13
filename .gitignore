@@ -32,6 +32,7 @@ media/
 video/out/
 video/public/clips/
 video/public/*.wav
+video/public/vo/*.wav
 video/tts/
 *.onnx
 *.onnx.json
