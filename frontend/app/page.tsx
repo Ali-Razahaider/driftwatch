@@ -2,6 +2,7 @@
 
 import { ArrowUpRight } from "lucide-react";
 import { Alerts } from "@/components/landing/Alerts";
+import { Catches } from "@/components/landing/Catches";
 import { Feed, LiveBar } from "@/components/landing/Feed";
 import { Horizon } from "@/components/landing/Horizon";
 import { ReachPath } from "@/components/landing/ReachPath";
@@ -98,7 +99,8 @@ export default function Landing() {
 
       {/* ------------------------------------------------------------ two kinds of risk */}
       <Section kicker="What it catches" title="Two kinds of risk, one list." sub="Ranked together, because an outage and a breach both land on the same team.">
-        <div className="grid gap-4 lg:grid-cols-2">
+        <Catches />
+        <div className="mt-16 grid gap-4 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col rounded-[20px] bg-panel p-6 ring-1 ring-line sm:p-7">
             <p className="flex items-center gap-2 text-[14px] font-semibold text-orange">
               <span className="h-2 w-2 rounded-full bg-signal" /> What will break

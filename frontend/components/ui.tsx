@@ -194,6 +194,9 @@ export function SiteFooter() {
           </ul>
         </div>
       </div>
+      <div className="overflow-hidden px-4 sm:px-6" aria-hidden>
+        <p className="display mx-auto max-w-6xl translate-y-[18%] text-center text-[19vw] leading-none text-ink/[0.06] select-none lg:text-[13rem]">driftwatch</p>
+      </div>
     </footer>
   );
 }
