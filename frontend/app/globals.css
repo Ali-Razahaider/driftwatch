@@ -6,7 +6,7 @@
   --color-paper-2: #e9ebe5;
   --color-ink: #0f1724;
   --color-ink-2: #4a5361;
-  --color-ink-3: #8a92a0;
+  --color-ink-3: #667183;
   --color-line: #d9dcd4;
   --color-line-2: #e6e8e2;
   --color-stage: #0b1220;
@@ -193,3 +193,13 @@ body {
 .scan-sheen { background: linear-gradient(110deg, transparent 30%, rgba(110,139,255,.18) 50%, transparent 70%); background-size: 250% 100%; animation: sheen 2.2s linear infinite; }
 @keyframes sheen { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 @media (prefers-reduced-motion: reduce) { .scan-sheen { animation: none; } }
+
+/* Shared interaction and accessibility polish. */
+.skip-link { position: fixed; top: 12px; left: 12px; z-index: 100; padding: 12px 20px; border-radius: 12px; background: var(--color-ink); color: white; transform: translateY(-160%); }
+.skip-link:focus { transform: translateY(0); }
+button:not(:disabled), summary { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

@@ -126,9 +126,10 @@ export function FindingList({ title, items, selected, onSelect, hint, tone }: { 
           <li key={f.id} id={`f-${f.id}`} className="feed-line" style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}>
             <button
               onClick={() => onSelect(f)}
+              aria-pressed={selected === f.id}
               className={cx(
                 "flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors",
-                selected === f.id ? "bg-panel shadow-[0_0_0_1px_var(--color-ink),0_6px_16px_-10px_rgba(15,20,25,.35)]" : "hover:bg-panel",
+                selected === f.id ? "bg-blue-tint shadow-[inset_3px_0_0_var(--color-blue),0_0_0_1px_var(--color-blue)]" : "hover:bg-panel",
               )}
             >
               <span className={cx("mt-1.5 h-2 w-2 shrink-0 rounded-full", DOT[f.state] || "bg-line")} />

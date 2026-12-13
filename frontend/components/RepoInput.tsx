@@ -2,7 +2,7 @@
 
 import { ArrowRight, Check, CornerDownLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { cx, Spinner } from "./ui";
 
@@ -21,6 +21,7 @@ export function normalizeRepo(raw: string): string | null {
 
 export function RepoInput({ autoFocus = false, showExamples = true, dark = false }: { autoFocus?: boolean; showExamples?: boolean; dark?: boolean; size?: "md" | "lg" }) {
   const router = useRouter();
+  const inputId = useId();
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -58,11 +59,15 @@ export function RepoInput({ autoFocus = false, showExamples = true, dark = false
       >
         <div className="flex items-center gap-2">
           <span className={cx("hidden pl-3 font-mono text-[15px] sm:inline", dark ? "text-[#6f7d94]" : "text-ink-3")}>github.com/</span>
-          <label htmlFor={dark ? "repo-2" : "repo"} className="sr-only">
+          <label htmlFor={inputId} className="sr-only">
             GitHub repository
           </label>
           <input
-            id={dark ? "repo-2" : "repo"}
+            id={inputId}
+            data-repo-input
+            aria-invalid={!!error}
+            aria-describedby={`${inputId}-hint${error ? ` ${inputId}-error` : ""}`}
+            disabled={busy}
             value={value}
             onChange={(e) => {
               setValue(e.target.value);
@@ -74,7 +79,7 @@ export function RepoInput({ autoFocus = false, showExamples = true, dark = false
             placeholder="owner/repo or a GitHub link"
             className={cx(
               "min-w-0 flex-1 bg-transparent py-3 pl-3 font-mono text-[16px] outline-none focus-visible:outline-none sm:pl-0",
-              dark ? "text-white placeholder:text-[#56657d]" : "text-ink placeholder:text-ink-3",
+              dark ? "text-white placeholder:text-[#94a3bb]" : "text-ink placeholder:text-ink-3",
             )}
           />
           <button
@@ -90,7 +95,7 @@ export function RepoInput({ autoFocus = false, showExamples = true, dark = false
             {!busy && <ArrowRight className="h-4 w-4 transition-transform group-focus-within:translate-x-0.5" />}
           </button>
         </div>
-        <div className={cx("flex items-center justify-between gap-3 px-3 pt-2 pb-1 text-[13px]", dark ? "text-[#8d99ad]" : "text-ink-3")}>
+        <div id={`${inputId}-hint`} className={cx("flex items-center justify-between gap-3 px-3 pt-2 pb-1 text-[13px]", dark ? "text-[#8d99ad]" : "text-ink-3")}>
           {repo ? (
             <span className="flex min-w-0 items-center gap-1.5 text-safe">
               <Check className="h-3.5 w-3.5 shrink-0" />
@@ -107,7 +112,7 @@ export function RepoInput({ autoFocus = false, showExamples = true, dark = false
           </span>
         </div>
       </form>
-      {error && <p className="mt-2 px-1 text-sm text-red">{error}</p>}
+      {error && <p id={`${inputId}-error`} role="alert" className="mt-2 px-1 text-sm text-red">{error}</p>}
       {showExamples && (
         <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px]">
           <span className={dark ? "text-[#8d99ad]" : "text-ink-3"}>Or try</span>

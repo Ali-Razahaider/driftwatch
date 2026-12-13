@@ -1,10 +1,10 @@
 "use client";
 
-import { Check, RefreshCw } from "lucide-react";
+import { Check, RefreshCw, Search, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useScanEvents } from "@/components/AgentFeed";
-import { FindingDetail, FindingList } from "@/components/scan/Findings";
+import { FindingDetail, FindingList, name, shortTitle } from "@/components/scan/Findings";
 import { LiveScan } from "@/components/scan/LiveScan";
 import { Summary } from "@/components/scan/Summary";
 import { MonitorPanel } from "@/components/MonitorPanel";
@@ -85,6 +85,9 @@ const isUrgent = (f: Finding) =>
 function Report({ scan }: { scan: Scan }) {
   const router = useRouter();
   const [rescanning, setRescanning] = useState(false);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "break" | "security">("all");
+  const [rescanError, setRescanError] = useState("");
   const { urgent, later } = useMemo(() => {
     const all = scan.findings || [];
     const score = (f: Finding) => (RANK[f.state] ?? 0) + (SEV[f.severity] ?? 0);
@@ -93,20 +96,27 @@ function Report({ scan }: { scan: Scan }) {
       later: all.filter((f) => !isUrgent(f)).sort((a, b) => score(b) - score(a)),
     };
   }, [scan.findings]);
-  const [selected, setSelected] = useState<Finding | null>(urgent[0] ?? null);
+  const [selected, setSelected] = useState<Finding | null>(urgent[0] ?? later[0] ?? null);
   const breakCount = urgent.filter((f) => f.category === "break" && f.state !== "ignored").length;
 
+  const matches = (f: Finding) => (filter === "all" || f.category === filter) &&
+    `${name(f)} ${shortTitle(f)} ${f.identifier} ${f.severity}`.toLowerCase().includes(query.trim().toLowerCase());
+  const visibleUrgent = urgent.filter(matches);
+  const visibleLater = later.filter(matches);
+  const visible = [...visibleUrgent, ...visibleLater];
+  const active = visible.find((f) => f.id === selected?.id) ?? visible[0] ?? null;
+
   useEffect(() => {
-    const order = [...urgent, ...later];
+    const order = visible;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT" || t.isContentEditable)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || (t && (t.closest("input, textarea, button, a, select, [contenteditable=true]")))) return;
       const down = e.key === "ArrowDown" || e.key === "j";
       const up = e.key === "ArrowUp" || e.key === "k";
       if (!down && !up) return;
       e.preventDefault();
       setSelected((cur) => {
-        const i = cur ? order.findIndex((f) => f.id === cur.id) : -1;
+        const i = order.findIndex((f) => f.id === (cur?.id ?? active?.id));
         const next = order[Math.max(0, Math.min(order.length - 1, i + (down ? 1 : -1)))];
         setTimeout(() => document.getElementById(`f-${next?.id}`)?.scrollIntoView({ block: "nearest" }), 0);
         return next ?? cur;
@@ -114,7 +124,7 @@ function Report({ scan }: { scan: Scan }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [urgent, later]);
+  }, [visible, active?.id]);
 
   const select = (f: Finding) => {
     setSelected(f);
@@ -122,14 +132,37 @@ function Report({ scan }: { scan: Scan }) {
   };
   const rescan = async () => {
     setRescanning(true);
-    const r = await api<{ id: string }>("/api/scans", { method: "POST", body: JSON.stringify({ repo: scan.repo.full_name, fresh: true }) });
-    router.push(`/scan/${r.id}`);
+    setRescanError("");
+    try {
+      const r = await api<{ id: string }>("/api/scans", { method: "POST", body: JSON.stringify({ repo: scan.repo.full_name, fresh: true }) });
+      router.push(`/scan/${r.id}`);
+    } catch (e) {
+      setRescanError(e instanceof Error ? e.message : "Couldn't start a new scan. Please try again.");
+      setRescanning(false);
+    }
   };
 
   return (
     <>
       <Summary scan={scan} breakCount={breakCount} onRescan={rescan} rescanning={rescanning} />
 
+      {rescanError && <div className="mt-4" role="alert"><Notice tone="error">{rescanError}</Notice></div>}
+      {(scan.findings?.length ?? 0) > 0 && (
+        <div className="mt-8 flex flex-col gap-4 rounded-2xl border border-line bg-panel p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap gap-1" aria-label="Filter findings">
+            {([['all', 'All findings'], ['break', 'Breaking changes'], ['security', 'Security']] as const).map(([value, label]) => (
+              <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)} className={`rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${filter === value ? 'bg-ink text-white shadow-sm' : 'text-ink-2 hover:bg-bg'}`}>
+                {label} <span className="ml-1.5 opacity-65">{(scan.findings || []).filter((f) => value === 'all' || f.category === value).length}</span>
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2 rounded-xl border border-line bg-bg px-3 sm:w-64">
+            <Search className="h-4 w-4 shrink-0 text-ink-3" aria-hidden />
+            <input aria-label="Search findings" placeholder="Search findings…" value={query} onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none" />
+            {query && <button aria-label="Clear search" onClick={() => setQuery('')} className="rounded p-1 text-ink-2 hover:bg-line"><X className="h-4 w-4" /></button>}
+          </div>
+        </div>
+      )}
       {urgent.length === 0 && later.length === 0 ? (
         <div className="mt-10 rounded-[28px] bg-panel p-10 text-center shadow-[0_0_0_1px_var(--color-line)]">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-tint text-green">
@@ -148,30 +181,36 @@ function Report({ scan }: { scan: Scan }) {
           <aside className="lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
             <div className="space-y-6">
               <MonitorPanel repo={scan.repo.full_name} compact />
+              <p className="px-3 text-xs font-medium uppercase tracking-widest text-ink-3" role="status">{visible.length} of {urgent.length + later.length} findings</p>
               {urgent.length === 0 && (
                 <p className="flex items-center gap-2 rounded-2xl bg-green-tint px-4 py-3 text-sm font-medium text-green">
                   <Check className="h-4 w-4" /> Nothing urgent
                 </p>
               )}
-              <FindingList title="Will break" hint="Production code, on a vendor's schedule" tone="signal" items={urgent.filter((f) => f.category === "break")} selected={selected?.id} onSelect={select} />
-              <FindingList title="Can be exploited" hint="Exploited in the wild, or reached by your code" tone="breach" items={urgent.filter((f) => f.category !== "break")} selected={selected?.id} onSelect={select} />
+              <FindingList title="Will break" hint="Production code, on a vendor's schedule" tone="signal" items={visibleUrgent.filter((f) => f.category === "break")} selected={active?.id} onSelect={select} />
+              <FindingList title="Can be exploited" hint="Exploited in the wild, or reached by your code" tone="breach" items={visibleUrgent.filter((f) => f.category !== "break")} selected={active?.id} onSelect={select} />
               <p className="hidden px-3 text-[12px] text-ink-3 lg:block">
                 Tip: use <kbd className="rounded bg-line-2 px-1 font-mono">↑</kbd> <kbd className="rounded bg-line-2 px-1 font-mono">↓</kbd> to move between findings
               </p>
               <FindingList
                 title="Lower priority"
                 hint="Tests, examples, model lists, and dependencies your code doesn't call"
-                items={later}
-                selected={selected?.id}
+                items={visibleLater}
+                selected={active?.id}
                 onSelect={select}
               />
             </div>
           </aside>
           <div id="detail" className="min-w-0 scroll-mt-24 rounded-[28px] bg-panel/60 p-5 shadow-[0_0_0_1px_var(--color-line)] sm:p-8">
-            {selected ? (
-              <FindingDetail key={selected.id} f={selected} repo={scan.repo.full_name} sha={scan.commit_sha} scanId={scan.id} />
+            {active ? (
+              <FindingDetail key={active.id} f={active} repo={scan.repo.full_name} sha={scan.commit_sha} scanId={scan.id} />
             ) : (
-              <p className="py-10 text-center text-ink-2">Select a finding to see why it matters and how to fix it.</p>
+              <div className="py-16 text-center">
+                <Search className="mx-auto h-8 w-8 text-ink-3" aria-hidden />
+                <h2 className="mt-4 text-xl font-semibold">No matching findings</h2>
+                <p className="mt-2 text-sm text-ink-2">Try another search or view all categories.</p>
+                <Button variant="secondary" className="mt-5" onClick={() => { setQuery(""); setFilter("all"); }}>Clear filters</Button>
+              </div>
             )}
           </div>
         </div>

@@ -62,11 +62,11 @@ export function Summary({ scan, breakCount, onRescan, rescanning }: { scan: Scan
     { n: breakCount, label: "will break", tone: breakCount ? "text-red" : "text-ink" },
     ...(s.ignored ? [{ n: s.ignored, label: "silently ignored", tone: "text-orange" }] : []),
     { n: s.exploited || 0, label: "exploited in the wild", tone: s.exploited ? "text-red" : "text-ink" },
-    { n: s.not_reachable || 0, label: "alerts you can skip", tone: "text-green" },
+    { n: s.not_reachable || 0, label: "no direct usage found", tone: "text-green" },
   ];
   return (
     <section className="feed-line rounded-[28px] bg-panel p-6 shadow-[0_0_0_1px_var(--color-line),0_24px_48px_-36px_rgba(15,20,25,.35)] sm:p-7">
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex min-w-0 items-center gap-5">
           <GradeRing grade={s.grade} score={s.score} />
           <div className="min-w-0">
@@ -94,7 +94,7 @@ export function Summary({ scan, breakCount, onRescan, rescanning }: { scan: Scan
         </div>
         <dl className={cx("grid shrink-0 gap-2", metrics.length > 3 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
           {metrics.map((m) => (
-            <div key={m.label} className="rounded-2xl bg-bg px-4 py-3 text-center lg:min-w-[7.5rem]">
+            <div key={m.label} className="rounded-2xl bg-bg px-4 py-3 text-center xl:min-w-[7.5rem]">
               <dd className={cx("display text-3xl font-semibold tabular-nums", m.tone)}>
                 <Count n={m.n} />
               </dd>

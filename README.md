@@ -250,24 +250,70 @@ The system prompt makes Mender verify claims in the code before making them, quo
 
 ---
 
-## Run it
+## Run it locally
 
-Requirements: Docker with Compose.
+**Requirements:** Docker with Compose v2, about 4 GB of free RAM, and ports 8090, 8002, 5556, 5434 and 6381 free.
+
+### 1. Configure the environment
 
 ```bash
-cp .env.example .env      # add OLOSTEP_API_KEY and GEMINI_API_KEY
-docker compose up -d      # postgres, redis, migrate, api, 4 workers, beat, flower, web, caddy
-open http://localhost:8090
+cp .env.example .env
 ```
 
-Build the knowledge base (one Olostep batch):
+Edit `.env`:
+
+| Variable | Required | What it is |
+|---|---|---|
+| `OLOSTEP_API_KEY` | yes | Olostep key: every vendor page and web read goes through it |
+| `GEMINI_API_KEY` | yes | Google AI Studio key (the free tier works; it allows about 500 requests per model per day) |
+| `INTERNAL_SECRET` | yes | Protects `/api/internal/*`. Generate it with `openssl rand -hex 32` |
+| `API_KEY_PEPPER` | yes | Mixed into stored API-key hashes. Generate it with `openssl rand -hex 32` |
+| `OPENROUTER_API_KEY` | optional | Fallback models when the Gemini quota runs out |
+| `GITHUB_TOKEN` | optional | Raises GitHub rate limits for repo downloads |
+| `OLOSTEP_CREDIT_BUDGET` | optional | Hard cap on Olostep credits (default 600) |
+| `APP_URL` | optional | Public base URL used in alert links (default `http://localhost:8090`) |
+| `PUBLIC_URL` | optional | Internet-reachable URL, only needed for Olostep batch webhooks |
+| `HTTP_PORT` | optional | Port for the app (default 8090) |
+
+### 2. Start the stack
 
 ```bash
+docker compose up -d --build
+docker compose ps            # wait until api, postgres and redis show "healthy" (the first build takes a few minutes)
+```
+
+### 3. Build the knowledge base (one Olostep batch, about 20 credits)
+
+```bash
+set -a; source .env; set +a
 curl -X POST "http://localhost:8090/api/internal/refresh?force=true" -H "X-Internal-Secret: $INTERNAL_SECRET"
 ```
 
-- **Flower (task monitor):** http://localhost:5556
-- **Tests (45):** `docker compose run --rm --no-deps -v $PWD/backend/tests:/app/tests api sh -c "pip install pytest && pytest -q tests"`
+After that, Celery Beat keeps the knowledge base fresh on its own: a daily refresh at 03:00 and hourly signals.
+
+### Where everything runs
+
+| Service | URL | Notes |
+|---|---|---|
+| App (landing, scans, monitor) | http://localhost:8090 | Caddy: `/api/*` goes to the API, everything else to the web app |
+| Monitor page | http://localhost:8090/monitor | |
+| API docs (OpenAPI) | http://localhost:8090/api/docs | |
+| Health | http://localhost:8090/api/health | |
+| API (direct) | http://127.0.0.1:8002 | FastAPI, bypassing Caddy |
+| Flower (Celery task monitor) | http://127.0.0.1:5556 | |
+| Postgres | `127.0.0.1:5434` | user / db `defuse` |
+| Redis | `127.0.0.1:6381` | |
+
+Backing services bind to `127.0.0.1` only. Only the app port (8090) is exposed on your network.
+
+### Useful commands
+
+```bash
+docker compose logs -f api worker-scan          # follow logs
+docker compose up -d --build web                # rebuild after frontend changes
+docker compose down                             # stop (data is kept in volumes)
+docker compose run --rm --no-deps -v $PWD/backend/tests:/app/tests api sh -c "pip install pytest && pytest -q tests"   # 45 tests
+```
 
 ## Project layout
 

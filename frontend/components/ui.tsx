@@ -133,7 +133,7 @@ export function SiteHeader() {
         <Link href="/" aria-label={`${BRAND.name} home`}>
           <Logo dark={landing} />
         </Link>
-        <nav className="flex items-center gap-1 text-[14px]">
+        <nav aria-label="Main navigation" className="flex items-center gap-1 text-[14px]">
           {(landing
             ? [
                 ["#problem", "Why"],
@@ -147,15 +147,15 @@ export function SiteHeader() {
               {l}
             </a>
           ))}
-          <Link href="/monitor" className={cx("rounded-md px-3 py-1.5 font-medium", landing ? "text-[#c9d2e0] hover:text-white" : path === "/monitor" ? "text-ink" : "text-ink-2 hover:text-ink")}>
+          <Link href="/monitor" aria-current={path === "/monitor" ? "page" : undefined} className={cx("rounded-lg px-3 py-2 font-medium", landing ? "text-[#c9d2e0] hover:text-white" : path === "/monitor" ? "bg-panel text-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:text-ink")}>
             Monitor
           </Link>
           <a
             href={landing ? "#start" : "/#start"}
-            onClick={() => landing && setTimeout(() => document.getElementById("repo")?.focus(), 450)}
+            onClick={() => landing && setTimeout(() => document.querySelector<HTMLInputElement>("[data-repo-input]")?.focus(), 450)}
             className={cx("ml-1 inline-flex items-center gap-2 rounded-full px-4 py-2 font-semibold", landing ? "bg-white text-ink hover:bg-[#e6e8e2]" : "bg-ink text-white hover:bg-[#1d2738]")}
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-signal" /> Scan a repo
+            <span className="h-1.5 w-1.5 rounded-full bg-signal" /> <span className="sm:hidden">Scan</span><span className="hidden sm:inline">Scan a repo</span>
           </a>
         </nav>
       </div>
