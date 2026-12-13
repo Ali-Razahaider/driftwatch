@@ -16,7 +16,7 @@ The visitor is a staff engineer, platform lead or AppSec engineer. They're skept
 | Aikido | A reachability graph as the visual of a finding; "Built for devs. Trusted by security." persona split |
 | Podqi | "Your first report, on us"; a Day 1 / Week 1 / Month 1 onboarding timeline |
 | Harvey (launch film) | Restraint: type revealed line by line, full-bleed real UI, slow push-ins, cuts locked to one music track |
-| Verta (now Cloudera AI) | Negative example: feature sprawl, thin proof. verta.com itself redirects to an unrelated parked site |
+| Verta (verta.ai, acquired by Cloudera in June 2024) | verta.ai now redirects to Cloudera's AI product page, which we studied: feature sprawl and thin proof, a negative example. The one idea worth taking is the sticky in-page section nav, which our landing header does with section anchors. verta.com is an unrelated parked domain |
 | Profound (Olostep customer) | A scroll-driven statement whose words light up as you read; used as the bridge into the problem section |
 | Gumloop (Olostep customer) | Channels shown next to real UI ("meet your team where they work"); our alerts tabs |
 | Lumina | lumina.ai and uselumina.com are parked. The likely match is Luminai (luminai.com, YC-backed). Its scroll-lit statement confirms the treatment we took from Profound. Its rotating use-case list (one line lit, the rest faded) and oversized footer wordmark are built: the "What it catches" list and the footer |
