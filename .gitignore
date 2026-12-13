@@ -3,23 +3,44 @@
 .env.*
 !.env.example
 backend/.env.hostdev
+*.pem
+*.key
 
 # python
 __pycache__/
-*.pyc
+*.py[cod]
+.venv/
+venv/
 backend/.venv/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
 # node / next
-frontend/node_modules/
-frontend/.next/
+node_modules/
+.next/
+out/
 frontend/next-env.d.ts
+*.tsbuildinfo
+npm-debug.log*
 
-# local
-*.log
-.DS_Store
-frontend/tsconfig.tsbuildinfo
-
-# rendered media (regenerate with video/)
+# launch film: rendered output, recordings, generated audio and voice models (regenerate with video/)
 demo-video/
 media/
+video/out/
+video/public/clips/
+video/public/*.wav
+video/tts/
+*.onnx
+*.onnx.json
+
+# editors / OS / local
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+*.log
