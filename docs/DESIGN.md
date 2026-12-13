@@ -111,6 +111,8 @@ It should feel like starting a watch, not filling a form:
 - kinetic collage type;
 - a new shot roughly every 2.5 s.
 
+Harvey's 4-minute "Platform Overview" can't be downloaded (YouTube 403), and its storyboard frames came through partly corrupted. The readable parts show a UI-led product walkthrough on light backgrounds, "Think / Research / Draft" title cards, and a "700+" stat card. Our film's product section follows the same structure.
+
 **How our film adapts it.**
 - Grain over every frame.
 - Hatched and ringed geometry drifting with parallax.
