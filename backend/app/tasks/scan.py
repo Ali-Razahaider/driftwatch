@@ -87,7 +87,8 @@ def run(self, scan_id: int) -> dict:
             return {"skipped": True}
         repo = db.get(Repo, scan.repo_id)
         full_name, ref, public_id = repo.display_name or repo.full_name, scan.ref or "HEAD", scan.public_id
-        analyst_budget = 3 if scan.trigger in ("report", "watch") else settings.analyze_top_vulns
+        # background scans skip the LLM advisory reading so the model quota goes to people using the app
+        analyst_budget = 0 if scan.trigger in ("report", "watch") else settings.analyze_top_vulns
         scan.status, scan.stage = "running", "fetch"
         deps = _deps_snapshot(db)
         rules = [{"key": r.key, "vendor": r.vendor, "platform": r.platform, "model_regex": r.model_regex, "param": r.param,

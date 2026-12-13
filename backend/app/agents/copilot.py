@@ -342,7 +342,18 @@ def _history_messages(history: list[dict]) -> list[dict]:
     return out
 
 
-def run(question: str, history: list[dict], context: str = "", max_rounds: int = 8) -> Iterator[dict]:
+def _unavailable_message(exc: Exception | None) -> str:
+    text = str(exc or "")
+    m = re.search(r"retry in (?:(\d+)h)?(?:(\d+)m)?", text)
+    if "quota" in text.lower() or "429" in text:
+        when = ""
+        if m and (m.group(1) or m.group(2)):
+            when = f" It resets in about {m.group(1) + ' h ' if m.group(1) else ''}{m.group(2) + ' min' if m.group(2) else ''}".rstrip() + "."
+        return "Mender's AI model quota is used up for now (free tier)." + when + " The report above still has the evidence and the fix."
+    return "Mender can't reach an AI model right now. Try again in a minute; the report above still has the evidence and the fix."
+
+
+def run(question: str, history: list[dict], context: str = "", max_rounds: int = 8, offline_answer: str | None = None) -> Iterator[dict]:
     """Yields events: {type: step|step_done|delta|sources|error|done, ...}."""
     budget = Budget(TURN_CREDIT_CAP)
     sources: list[dict] = []
@@ -354,6 +365,16 @@ def run(question: str, history: list[dict], context: str = "", max_rounds: int =
              for n, t in TOOLS.items()]
     targets = llm.chain("smart")
     t_index = 0
+    last_exc: Exception | None = None
+    if all(llm._cooling(t) for t in targets):  # every model is cooling down after a 429: don't wait on a dozen retries
+        if offline_answer:
+            for i in range(0, len(offline_answer), 24):
+                yield {"type": "delta", "text": offline_answer[i:i + 24]}
+            yield {"type": "sources", "sources": []}
+            yield {"type": "done", "credits": 0}
+            return
+        yield {"type": "error", "message": _unavailable_message(RuntimeError("quota"))}
+        return
     for round_no in range(max_rounds + 1):
         offer_tools = round_no < max_rounds
         while True:
@@ -366,9 +387,16 @@ def run(question: str, history: list[dict], context: str = "", max_rounds: int =
                 break
             except (openai.APIError, TimeoutError) as exc:
                 log.warning("copilot model %s failed: %s", t.model, exc)
+                last_exc = exc
                 t_index += 1
                 if t_index >= len(targets):
-                    yield {"type": "error", "message": "The AI models are busy right now. Try again in a minute."}
+                    if offline_answer and round_no == 0:
+                        for i in range(0, len(offline_answer), 24):
+                            yield {"type": "delta", "text": offline_answer[i:i + 24]}
+                        yield {"type": "sources", "sources": []}
+                        yield {"type": "done", "credits": budget.spent}
+                        return
+                    yield {"type": "error", "message": _unavailable_message(last_exc)}
                     return
         msg = resp.choices[0].message
         calls = msg.tool_calls or []

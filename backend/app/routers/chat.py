@@ -24,6 +24,40 @@ class ChatIn(BaseModel):
     finding_id: int | None = None  # "Explain" on a finding: the agent gets that finding as context
 
 
+def offline_explanation(f) -> str:
+    """Mender's answer from the report itself, used when no LLM is available (e.g. the daily quota is spent)."""
+    d = f.details or {}
+    where = "\n".join(f"- `{l['path']}:{l['line']}`: `{(l.get('code') or '').strip()[:120]}`" for l in (f.locations or [])[:3])
+    parts = [f"**{f.title}**"]
+    if f.category == "security":
+        vulns = d.get("vulns") or []
+        kev = [v for v in vulns if v.get("kev")]
+        parts.append(f"**What it is.** {d.get('package')} {d.get('version')} has {len(vulns)} known vulnerabilit{'y' if len(vulns) == 1 else 'ies'}"
+                     + (f", {len(kev)} of them on CISA's list of vulnerabilities attackers are exploiting right now." if kev else "."))
+        parts.append("**Why it matters.** " + ("Your code calls the vulnerable code path." if f.state == "reachable" else
+                     "Your code imports this package." if d.get("imported") else "It arrives through another dependency; your code doesn't import it directly."))
+    else:
+        why = {
+            "exploded": "The vendor has shut this down. Every request that uses it now fails, so this code path is broken today.",
+            "rerouted": "The vendor retired it and quietly serves requests with a different model, so behaviour and cost change without an error.",
+            "ticking": "The vendor has scheduled a shutdown. After that date, requests fail.",
+            "unsupported": "It no longer gets security fixes, and platforms start blocking it.",
+            "rejected": "The model rejects this parameter, so every request from this code returns a 400 error.",
+            "ignored": "The request succeeds, but the model ignores this setting, so the behaviour you tuned has quietly changed.",
+            "conditional": "It works with today's configured model, but fails the moment a reasoning model is configured.",
+            "upgrade": "It works on your current SDK, and breaks when you upgrade to the new major version.",
+        }.get(f.state, d.get("rule") or "The vendor has changed what this code relies on.")
+        parts.append(f"**Why it matters.** {why}")
+        if f.quote:
+            parts.append(f"**Evidence.** \u201c{f.quote.strip()[:400]}\u201d" + (f" ([source]({f.source_url}))" if f.source_url else ""))
+    if where:
+        parts.append("**Where.**\n" + where)
+    if f.fix:
+        parts.append(f"**Fix.** {f.fix}.")
+    parts.append("_Written from the report because the AI model is unavailable right now. Ask again later for a deeper answer that reads your code._")
+    return "\n\n".join(parts)
+
+
 def owner_id(request: Request) -> str:
     return request.cookies.get(COOKIE) or ""
 
@@ -46,10 +80,12 @@ def stream_turn(owner: str, body: ChatIn):
                 context = (f"The user is looking at Driftwatch scan report {s.public_id} for {r.display_name or r.full_name} at commit "
                            f"{s.commit_sha[:7]}. Use get_scan('{s.public_id}') for findings, and search_repo/read_repo_file/"
                            f"list_repo_files with scan_id='{s.public_id}' to read the actual code.")
+        offline = None
         if body.finding_id:
             from app.models import Finding
             f = db.get(Finding, body.finding_id)
             if f:
+                offline = offline_explanation(f)
                 context += (f" The user is asking about finding #{f.id}: {f.title}. Call get_finding({f.id}) for its code locations, "
                             f"vendor evidence and suggested fix; call suggest_fix({f.id}) if they want the patch.")
         if not conv:
@@ -70,7 +106,7 @@ def stream_turn(owner: str, body: ChatIn):
     yield f"event: meta\ndata: {json.dumps({'conversation_id': conv_public})}\n\n"
     text, steps, sources = "", [], []
     try:
-        for ev in copilot.run(body.message, history, context=context):
+        for ev in copilot.run(body.message, history, context=context, offline_answer=offline):
             if ev["type"] == "delta":
                 text += ev["text"]
             elif ev["type"] == "step":
