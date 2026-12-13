@@ -182,7 +182,7 @@ def refresh_batch() -> dict:
         return {"queued": 0}
     items = [{"custom_id": str(s["id"]), "url": s["url"]} for s in sources]
     webhook = f"{settings.public_url}/api/internal/olostep-webhook?secret={settings.internal_secret}" if settings.public_url else None
-    batch = olostep.create_batch(items, webhook=webhook, metadata={"app": "defuse", "kind": "sources"})
+    batch = olostep.create_batch(items, webhook=webhook, metadata={"app": "driftwatch", "kind": "sources"})
     poll_batch.apply_async((batch["id"], 0), countdown=90)
     return {"batch_id": batch["id"], "queued": len(items)}
 
