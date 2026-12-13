@@ -9,7 +9,7 @@ Continuous monitoring for engineering and security teams. Six agents watch every
 
 Monitor a repo and the Watch re-checks it daily, and within the hour when CISA adds a vulnerability or a vendor announces a retirement. You hear only about what's new (in-app, Slack, Google Chat, or a signed webhook).
 
-**Frontend:** http://localhost:8090 · **Launch film:** `demo-video/driftwatch-launch.mp4` · **Architecture:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+**Frontend:** http://localhost:8090 · **Launch film:** `media/driftwatch-launch.mp4` (also `demo-video/`) · **Architecture:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 Built for the Olostep hackathon. Every vendor page and changelog Driftwatch reads comes through Olostep.
 

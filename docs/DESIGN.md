@@ -16,7 +16,10 @@ The visitor is a staff engineer, platform lead or AppSec engineer. They're skept
 | Aikido | A reachability graph as the visual of a finding; "Built for devs. Trusted by security." persona split |
 | Podqi | "Your first report, on us"; a Day 1 / Week 1 / Month 1 onboarding timeline |
 | Harvey (launch film) | Restraint: type revealed line by line, full-bleed real UI, slow push-ins, cuts locked to one music track |
-| Verta (now Cloudera AI) | Negative example: feature sprawl, thin proof |
+| Verta (now Cloudera AI) | Negative example: feature sprawl, thin proof. verta.com itself redirects to an unrelated parked site |
+| Profound (Olostep customer) | A scroll-driven statement whose words light up as you read; used as the bridge into the problem section |
+| Gumloop (Olostep customer) | Channels shown next to real UI ("meet your team where they work"); our alerts tabs |
+| Lumina | Not found: lumina.ai and uselumina.com are parked for sale, and no Lumina appears among Olostep's customers. Replaced by Profound and Gumloop |
 
 ## Identity
 
@@ -95,3 +98,27 @@ It should feel like starting a watch, not filling a form:
 
 - The team's watched repos, each with grade, open risks and last alert.
 - The signals feed: what changed in the world and which repos it touched.
+
+## Launch film
+
+`video/` (Remotion) renders `media/driftwatch-launch.mp4`: 104 s, 1080p, with an original score from `video/scripts/music.py`.
+
+**What we took from Harvey.** We studied "Meet Harvey II" frame by frame, not from descriptions. It uses:
+- a tactile collage of paper and concrete textures, with film grain;
+- textured geometric blocks;
+- one recurring symbol (a square with a dot);
+- product UI floating in illustrated space, with small chips popping in around it;
+- kinetic collage type;
+- a new shot roughly every 2.5 s.
+
+**How our film adapts it.**
+- Grain over every frame.
+- Hatched and ringed geometry drifting with parallax.
+- Our dial as the recurring symbol, with real finding chips around it.
+- Chips around each product shot.
+- Camera pushes inside the screen recordings.
+- Letters that settle from mixed widths.
+
+The palette and type stay Driftwatch's own.
+
+**Score.** 100 BPM in A minor. The intro carries on its own, then a riser, a short silence, and a beat drop at 34 s as the logo lands. It resolves on the end card. Levels were checked numerically: intro around 0.06 RMS, gap 0.01, drop 0.11.

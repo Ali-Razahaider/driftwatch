@@ -22,3 +22,4 @@ frontend/tsconfig.tsbuildinfo
 
 # rendered media (regenerate with video/)
 demo-video/
+media/
