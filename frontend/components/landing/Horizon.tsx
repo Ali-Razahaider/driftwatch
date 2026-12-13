@@ -125,7 +125,7 @@ export function Horizon() {
       {/* mobile: the same data as a list */}
       <div className="relative grid gap-5 p-5 md:hidden">
         <List title="Exploited in the wild" tone="text-[#ff8b8e]" rows={exploited.slice(0, 4).map((s) => [s.id, `${(s as { product: string }).product} · ${shortDate(s.at)}`])} />
-        <List title="Scheduled shutdowns" tone="text-signal" rows={upcoming.slice(0, 4).map((u) => [u.id, `${vendorName(u.vendor)} · in ${u.days} days`])} />
+        <List title="Scheduled shutdowns" tone="text-signal" rows={upcoming.slice(0, 4).map((u) => [u.id, `${vendorName(u.vendor)} · ${u.days === 0 ? "today" : `in ${u.days} day${u.days === 1 ? "" : "s"}`}`])} />
       </div>
     </div>
   );

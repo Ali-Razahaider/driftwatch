@@ -6,6 +6,7 @@ import { Feed, LiveBar } from "@/components/landing/Feed";
 import { Horizon } from "@/components/landing/Horizon";
 import { ReachPath } from "@/components/landing/ReachPath";
 import { RequestInspector } from "@/components/landing/RequestInspector";
+import { ScrollWords } from "@/components/landing/ScrollWords";
 import { Steps } from "@/components/landing/Steps";
 import { useInView } from "@/components/landing/useInView";
 import { Watch } from "@/components/landing/Watch";
@@ -60,6 +61,14 @@ export default function Landing() {
             </div>
           ))}
         </div>
+      </section>
+
+      {/* ------------------------------------------------------------ the turn into the problem */}
+      <section className="mx-auto mt-32 max-w-5xl px-4 sm:px-6">
+        <ScrollWords
+          text="Every week a vendor retires a model, a parameter stops working, and a library you shipped lands on the list attackers use. Your users notice before your team does."
+          accents={{ retires: "var(--color-orange)", stops: "var(--color-orange)", attackers: "var(--color-red)", notice: "var(--color-ink)" }}
+        />
       </section>
 
       {/* ------------------------------------------------------------ problem */}
